@@ -1,0 +1,33 @@
+# IndoTela
+
+Compartilhamento de tela entre dois PCs em **Full HD a 60 fps**, nos dois sentidos ao mesmo tempo. Feito para assistir séries e mostrar a tela para um amigo sem a imagem ficar oscilando.
+
+Aplicativo portátil para Windows (um `.exe` só, sem instalar).
+
+## Como usar
+1. Os dois abrem o `IndoTela-portable.exe`.
+2. Cada um recebe um código de 6 letras. Um digita o código do outro e clica em **Conectar**.
+3. Cada um clica em **Compartilhar minha tela** e escolhe a tela ou a janela.
+4. Dois cliques no vídeo do amigo abrem a tela cheia. Esc sai.
+
+## Como funciona
+- **Electron + WebRTC**, com o vídeo indo direto de um PC para o outro (P2P).
+- O servidor gratuito do **PeerJS** é usado só para os dois se acharem pelo código. Se a conexão direta for impossível (CGNAT), o vídeo passa por um servidor TURN gratuito do PeerJS.
+- A resolução e os 60 fps ficam travados (`degradationPreference: maintain-framerate-and-resolution`). A faixa de bitrate é fixada no SDP para a qualidade não oscilar.
+- O vídeo é comprimido pela placa de vídeo (H.264 via Media Foundation). Também dá para escolher VP9 ou AV1.
+- Os números no canto do vídeo mostram resolução, fps, Mbps, codec, ping, se a conexão é direta e o que está limitando a qualidade.
+
+## Desenvolvimento
+```
+npm install
+npm start          # roda o app
+npm run dist       # gera dist/IndoTela-portable.exe
+```
+
+## Ícones
+Os modelos de ícone ficam em [`icones/`](icones/). Veja a comparação em `icones/comparar-modelos.png`.
+
+## Pendências
+- [ ] Escolher o ícone oficial entre os 4 modelos e colocar no .exe
+- [ ] Testar entre duas casas diferentes (internet real)
+- [ ] Avaliar um servidor próprio de sinalização/TURN, para não depender do PeerJS gratuito

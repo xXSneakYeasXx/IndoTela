@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="frame" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#D9DDE3"/><stop offset=".45" stop-color="#8B919B"/><stop offset="1" stop-color="#4B5058"/>
+    </linearGradient>
+    <radialGradient id="bg" cx=".5" cy=".42" r=".7">
+      <stop offset="0" stop-color="#14495A"/><stop offset=".6" stop-color="#0A2730"/><stop offset="1" stop-color="#05131A"/>
+    </radialGradient>
+    <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F3F4F6"/><stop offset=".55" stop-color="#A3A8B1"/><stop offset="1" stop-color="#5B616B"/>
+    </linearGradient>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+  </defs>
+
+  <!-- metal frame + glowing cyan border -->
+  <rect x="6" y="6" width="500" height="500" rx="100" fill="url(#frame)"/>
+  <rect x="30" y="30" width="452" height="452" rx="80" fill="url(#bg)"/>
+  <rect x="30" y="30" width="452" height="452" rx="80" fill="none" stroke="#22D3EE" stroke-width="10" filter="url(#blur)"/>
+  <rect x="30" y="30" width="452" height="452" rx="80" fill="none" stroke="#22D3EE" stroke-width="6"/>
+
+  <!-- monitor with split screen -->
+  <rect x="86" y="112" width="340" height="226" rx="20" fill="url(#silver)"/>
+  <rect x="102" y="128" width="308" height="194" rx="10" fill="#071116"/>
+  <rect x="102" y="128" width="152" height="194" rx="10" fill="#0E7490" opacity=".55"/>
+  <rect x="258" y="128" width="152" height="194" rx="10" fill="#155E75" opacity=".35"/>
+  <rect x="252" y="128" width="8" height="194" fill="#22D3EE" filter="url(#blur)"/>
+  <rect x="253" y="128" width="6" height="194" fill="#22D3EE"/>
+  <path d="M150 194 L200 225 L150 256 Z" fill="#E0F7FB"/>
+  <path d="M306 194 L356 225 L306 256 Z" fill="#E0F7FB"/>
+  <rect x="226" y="338" width="60" height="34" fill="url(#silver)"/>
+  <rect x="182" y="368" width="148" height="18" rx="9" fill="url(#silver)"/>
+
+  <!-- N mark -->
+  <g transform="translate(376 370)">
+    <polygon points="0,0 16,0 16,74 0,88" fill="url(#silver)"/>
+    <polygon points="16,0 30,0 68,72 54,88 16,18" fill="#22D3EE" filter="url(#blur)"/>
+    <polygon points="16,0 30,0 68,72 54,88 16,18" fill="#22D3EE"/>
+    <polygon points="54,14 70,0 70,88 54,88" fill="url(#silver)"/>
+  </g>
+</svg>

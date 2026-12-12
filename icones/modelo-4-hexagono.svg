@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E5E7EB"/><stop offset=".5" stop-color="#9CA3AF"/><stop offset="1" stop-color="#6B7280"/>
+    </linearGradient>
+    <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5EEAF8"/><stop offset=".5" stop-color="#22D3EE"/><stop offset="1" stop-color="#0891B2"/>
+    </linearGradient>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="22"/>
+    </filter>
+  </defs>
+
+  <!-- silver outer hex -->
+  <polygon points="256,14 466,135 466,377 256,498 46,377 46,135" fill="none" stroke="url(#silver)" stroke-width="18" stroke-linejoin="round"/>
+  <!-- glowing cyan hex -->
+  <polygon points="256,62 424,159 424,353 256,450 88,353 88,159" fill="#22D3EE" filter="url(#glow)" opacity=".7"/>
+  <polygon points="256,62 424,159 424,353 256,450 88,353 88,159" fill="url(#cyan)" stroke="#A5F3FC" stroke-width="3" stroke-linejoin="round"/>
+
+  <!-- monitor glyph -->
+  <rect x="146" y="166" width="220" height="150" rx="16" fill="none" stroke="#F8FAFC" stroke-width="18"/>
+  <rect x="236" y="316" width="40" height="30" fill="#F8FAFC"/>
+  <rect x="196" y="342" width="120" height="16" rx="8" fill="#F8FAFC"/>
+  <!-- two-way arrows inside -->
+  <g fill="none" stroke="#F8FAFC" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M196 220 H312"/><path d="M290 200 L314 220 L290 240"/>
+    <path d="M316 266 H200"/><path d="M222 246 L198 266 L222 286"/>
+  </g>
+</svg>

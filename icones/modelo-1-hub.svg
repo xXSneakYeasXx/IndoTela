@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E5E7EB"/><stop offset=".55" stop-color="#B4B8C0"/><stop offset="1" stop-color="#7C818B"/>
+    </linearGradient>
+    <linearGradient id="bar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6B7280"/><stop offset=".5" stop-color="#D1D5DB"/><stop offset="1" stop-color="#6B7280"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1E293B"/><stop offset="1" stop-color="#0B1220"/>
+    </linearGradient>
+    <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+  </defs>
+
+  <!-- connectors -->
+  <rect x="188" y="222" width="136" height="16" fill="url(#bar)"/>
+
+  <!-- left monitor -->
+  <rect x="36" y="160" width="160" height="120" rx="16" fill="url(#silver)"/>
+  <rect x="48" y="172" width="136" height="96" rx="8" fill="url(#screen)"/>
+  <path d="M100 200 L138 220 L100 240 Z" fill="#22D3EE" opacity=".9"/>
+  <rect x="104" y="280" width="24" height="34" fill="url(#bar)"/>
+  <rect x="76" y="312" width="80" height="12" rx="6" fill="url(#silver)"/>
+
+  <!-- right monitor -->
+  <rect x="316" y="160" width="160" height="120" rx="16" fill="url(#silver)"/>
+  <rect x="328" y="172" width="136" height="96" rx="8" fill="url(#screen)"/>
+  <path d="M380 200 L418 220 L380 240 Z" fill="#22D3EE" opacity=".9"/>
+  <rect x="384" y="280" width="24" height="34" fill="url(#bar)"/>
+  <rect x="356" y="312" width="80" height="12" rx="6" fill="url(#silver)"/>
+
+  <!-- glowing core -->
+  <polygon points="256,170 308,200 308,260 256,290 204,260 204,200" fill="#22D3EE" filter="url(#glow)" opacity=".85"/>
+  <polygon points="256,176 302,203 302,257 256,284 210,257 210,203" fill="#22CDEB"/>
+  <polygon points="256,206 278,218 278,242 256,254 234,242 234,218" fill="#F8FAFC"/>
+</svg>
