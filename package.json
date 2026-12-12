@@ -21,8 +21,8 @@
     "directories": { "output": "dist" },
     "electronDist": "node_modules/electron/dist",
     "electronVersion": "45.7.0",
-    "files": ["main.js", "preload.js", "renderer/**/*", "node_modules/peerjs/dist/peerjs.min.js", "package.json"],
-    "win": { "target": "portable" },
+    "files": ["main.js", "preload.js", "renderer/**/*", "icones/icone-oficial.png", "node_modules/peerjs/dist/peerjs.min.js", "package.json"],
+    "win": { "target": "portable", "icon": "icones/icone-oficial.png" },
     "portable": { "artifactName": "IndoTela-portable.exe" }
   }
 }

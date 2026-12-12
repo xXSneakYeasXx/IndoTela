@@ -20,6 +20,7 @@ function createWindow() {
     minHeight: 600,
     backgroundColor: '#0f1115',
     title: 'IndoTela',
+    icon: path.join(__dirname, 'icones', 'icone-oficial.png'),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

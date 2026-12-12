@@ -31,7 +31,8 @@ header {
   display: flex; align-items: center; gap: 18px;
   padding: 10px 16px; background: #161a21; border-bottom: 1px solid #252a34;
 }
-.brand { font-weight: 700; font-size: 17px; letter-spacing: .3px; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; letter-spacing: .3px; }
+.brand img { width: 26px; height: 26px; }
 .code-box { display: flex; align-items: center; gap: 8px; background: #1a1e26; border: 1px solid #2c323d; border-radius: 10px; padding: 4px 6px 4px 12px; }
 .code-box .label { color: #8a93a6; font-size: 12px; }
 #myCode { font: 700 18px/1 Consolas, monospace; letter-spacing: 3px; color: #7fa4ff; user-select: text; }
@@ -100,3 +101,4 @@ body.fullscreen .pip:not(.big) { display: none; }
   background: #252a34; border: 1px solid #3a4150; padding: 10px 18px; border-radius: 10px; z-index: 20;
   box-shadow: 0 8px 30px rgba(0,0,0,.5);
 }
+#friendCode::placeholder { text-transform: none; letter-spacing: 0; font-family: 'Segoe UI', system-ui, sans-serif; }

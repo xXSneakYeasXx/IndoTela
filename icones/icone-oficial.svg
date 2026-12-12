@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#141821"/><stop offset="1" stop-color="#05070A"/>
+    </linearGradient>
+    <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F3F4F6"/><stop offset=".5" stop-color="#A9AEB7"/><stop offset="1" stop-color="#5F6570"/>
+    </linearGradient>
+    <linearGradient id="nsilver" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F3F4F6"/><stop offset=".55" stop-color="#A3A8B1"/><stop offset="1" stop-color="#5B616B"/>
+    </linearGradient>
+    <filter id="nblur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="10"/></filter>
+    <g id="arrows" fill="none" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M356 110 C 410 120, 430 160, 424 196"/>
+      <path d="M398 176 L424 206 L448 172"/>
+      <path d="M156 402 C 102 392, 82 352, 88 316"/>
+      <path d="M114 336 L88 306 L64 340"/>
+    </g>
+  </defs>
+
+  <rect x="8" y="8" width="496" height="496" rx="112" fill="url(#bg)" stroke="#262C38" stroke-width="4"/>
+
+  <g transform="translate(-14 -18)">
+  <!-- back screen -->
+  <rect x="88" y="118" width="232" height="156" rx="18" fill="none" stroke="url(#silver)" stroke-width="20"/>
+  <!-- front screen -->
+  <rect x="192" y="234" width="232" height="156" rx="18" fill="#0B0F14" stroke="url(#silver)" stroke-width="20"/>
+  <rect x="270" y="390" width="76" height="18" fill="url(#silver)"/>
+  <rect x="236" y="404" width="144" height="16" rx="8" fill="url(#silver)"/>
+
+  <!-- two-way arrows: glow copy + crisp copy -->
+  <use href="#arrows" stroke="#22D3EE" filter="url(#blur)" opacity=".8"/>
+  <use href="#arrows" stroke="#38DDF5"/>
+  <!-- play mark -->
+  <path d="M290 280 L344 312 L290 344 Z" fill="#22D3EE" filter="url(#blur)" opacity=".8"/>
+  <path d="M290 280 L344 312 L290 344 Z" fill="#38DDF5"/>
+</g>
+
+  <!-- Indominus Network N mark -->
+  <g transform="translate(404 398) scale(.78)">
+    <polygon points="0,0 16,0 16,74 0,88" fill="url(#nsilver)"/>
+    <polygon points="16,0 30,0 68,72 54,88 16,18" fill="#22D3EE" filter="url(#nblur)"/>
+    <polygon points="16,0 30,0 68,72 54,88 16,18" fill="#22D3EE"/>
+    <polygon points="54,14 70,0 70,88 54,88" fill="url(#nsilver)"/>
+  </g>
+</svg>

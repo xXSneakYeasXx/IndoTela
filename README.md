@@ -25,9 +25,9 @@ npm run dist       # gera dist/IndoTela-portable.exe
 ```
 
 ## Ícones
-Os modelos de ícone ficam em [`icones/`](icones/). Veja a comparação em `icones/comparar-modelos.png`.
+Ícone oficial: [`icones/icone-oficial.svg`](icones/icone-oficial.svg) (Modelo 2 com a marca N da Indominus Network). Os outros modelos estão em [`icones/`](icones/).
 
 ## Pendências
-- [ ] Escolher o ícone oficial entre os 4 modelos e colocar no .exe
+- [x] Escolher o ícone oficial entre os 4 modelos e colocar no .exe
 - [ ] Testar entre duas casas diferentes (internet real)
 - [ ] Avaliar um servidor próprio de sinalização/TURN, para não depender do PeerJS gratuito
