@@ -271,18 +271,31 @@ function closeIn() {
 }
 
 // ---------- Screen capture ----------
+let pickerRun = 0;
 async function openPicker() {
-  ui.screens.innerHTML = ''; ui.windows.innerHTML = '';
+  const run = ++pickerRun;
+  ui.screens.innerHTML = '<p class="loading">Carregando…</p>'; ui.windows.innerHTML = '';
   ui.picker.classList.remove('hidden');
   const sources = await window.tela.listSources();
+  if (run !== pickerRun) return;
+  ui.screens.innerHTML = '';
+  const windowImgs = {};
   for (const s of sources) {
     const el = document.createElement('div');
     el.className = 'source';
-    const img = document.createElement('img'); img.src = s.thumb;
+    const img = document.createElement('img');
+    if (s.thumb) img.src = s.thumb;
+    else { img.className = 'pending'; if (s.icon) img.src = s.icon; windowImgs[s.id] = img; }
     const label = document.createElement('div'); label.textContent = s.name;
     el.append(img, label);
-    el.onclick = () => { ui.picker.classList.add('hidden'); startCapture(s.id); };
+    el.onclick = () => { pickerRun++; ui.picker.classList.add('hidden'); startCapture(s.id); };
     (s.isScreen ? ui.screens : ui.windows).appendChild(el);
+  }
+  // window previews are slow to make, so they fill in after the list is already usable
+  const thumbs = await window.tela.windowThumbs().catch(() => ({}));
+  if (run !== pickerRun) return;
+  for (const [id, data] of Object.entries(thumbs)) {
+    if (windowImgs[id]) { windowImgs[id].src = data; windowImgs[id].className = ''; }
   }
 }
 
@@ -380,7 +393,7 @@ ui.friendCode.addEventListener('keydown', (e) => { if (e.key === 'Enter') ui.con
 ui.disconnectBtn.onclick = () => { if (conn) conn.close(); onFriendGone(); setStatus('Pronto: aguardando amigo', 'off'); };
 ui.shareBtn.onclick = openPicker;
 ui.stopBtn.onclick = () => stopCapture(true);
-ui.pickerClose.onclick = () => ui.picker.classList.add('hidden');
+ui.pickerClose.onclick = () => { pickerRun++; ui.picker.classList.add('hidden'); };
 
 ui.mode.onchange = ui.bitrate.onchange = () => {
   saveSettings();
@@ -403,5 +416,37 @@ ui.fsBtn.onclick = toggleFs;
 ui.remoteVideo.ondblclick = toggleFs;
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('fullscreen')) toggleFs(); });
 ui.localWrap.onclick = () => ui.localWrap.classList.toggle('big');
+
+// ---------- Auto-update ----------
+const upd = { bar: $('updateBar'), text: $('updateText'), fill: $('updateFill'), btn: $('updateBtn') };
+let lastBusy = null;
+setInterval(() => {
+  // while connected or sharing, a downloaded update waits instead of restarting the app
+  const busy = !!(conn && conn.open) || !!localStream;
+  if (busy !== lastBusy) { lastBusy = busy; window.tela.setBusy(busy); }
+}, 500);
+
+window.tela.onUpdate((s) => {
+  if (s.state === 'error') return; // no internet or GitHub down: just keep using this version
+  upd.bar.classList.remove('hidden');
+  upd.btn.classList.toggle('hidden', s.state !== 'ready');
+  upd.fill.parentElement.classList.toggle('hidden', s.state !== 'downloading');
+  if (s.state === 'downloading') {
+    upd.text.textContent = `Baixando atualização v${s.version}… ${s.pct}%`;
+    upd.fill.style.width = s.pct + '%';
+  } else if (s.state === 'restarting') {
+    upd.text.textContent = `Atualização v${s.version} pronta. Reiniciando…`;
+  } else if (s.state === 'ready') {
+    upd.text.textContent = `Atualização v${s.version} pronta. Instala quando você fechar o app.`;
+  }
+});
+upd.btn.onclick = () => window.tela.applyUpdate();
+
+window.tela.version().then((v) => {
+  document.title = 'IndoTela v' + v;
+  const prevVersion = localStorage.getItem('version');
+  if (prevVersion && prevVersion !== v) toast(`IndoTela atualizado para a versão ${v}!`, 5000);
+  localStorage.setItem('version', v);
+});
 
 startPeer();

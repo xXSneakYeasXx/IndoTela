@@ -1,5 +1,6 @@
-const { app, BrowserWindow, desktopCapturer, session, ipcMain } = require('electron');
+﻿const { app, BrowserWindow, desktopCapturer, session, ipcMain } = require('electron');
 const path = require('path');
+const updater = require('./updater');
 
 // Prefer GPU encoding/decoding and avoid throttling when the window is in background
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
@@ -30,36 +31,65 @@ function createWindow() {
     },
   });
 
-  // getDisplayMedia() in the page is answered with the source the user picked in our own picker
-  session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+  // getDisplayMedia() in the page is answered with the source the user picked in our own picker.
+  // The source comes from the cache filled by list-sources, so no second (slow) enumeration happens here.
+  session.defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
     if (!pendingSource) return callback({});
-    desktopCapturer.getSources({ types: ['screen', 'window'] }).then((sources) => {
-      const src = sources.find((s) => s.id === pendingSource.id);
-      if (!src) return callback({});
-      const streams = { video: src };
-      if (pendingSource.audio) streams.audio = 'loopback';
-      pendingSource = null;
-      callback(streams);
-    }).catch(() => callback({}));
+    const { id, audio } = pendingSource;
+    pendingSource = null;
+    let src = sourceCache.get(id);
+    if (!src) {
+      try {
+        const type = id.startsWith('screen:') ? 'screen' : 'window';
+        const fresh = await desktopCapturer.getSources({ types: [type], thumbnailSize: NO_THUMB });
+        src = fresh.find((s) => s.id === id);
+      } catch (_) {}
+    }
+    if (!src) return callback({});
+    const streams = { video: src };
+    if (audio) streams.audio = 'loopback';
+    callback(streams);
   });
 
+  updater.init(win);
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  // warm up the capture backend so the first "Compartilhar" opens faster
+  desktopCapturer.getSources({ types: ['screen'], thumbnailSize: NO_THUMB }).catch(() => {});
 }
 
+// Window thumbnails are the slow part (~3 s), so the picker gets the list first and the window
+// previews afterwards. Screen previews are cheap and come with the first answer.
+const NO_THUMB = { width: 0, height: 0 };
+const sourceCache = new Map();
+
 ipcMain.handle('list-sources', async () => {
-  const sources = await desktopCapturer.getSources({
-    types: ['screen', 'window'],
-    thumbnailSize: { width: 320, height: 180 },
-    fetchWindowIcons: false,
-  });
-  return sources
-    .filter((s) => s.name !== 'IndoTela')
-    .map((s) => ({
+  const [screens, windows] = await Promise.all([
+    desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 320, height: 180 } }),
+    desktopCapturer.getSources({ types: ['window'], thumbnailSize: NO_THUMB, fetchWindowIcons: true }),
+  ]);
+  sourceCache.clear();
+  const all = [...screens, ...windows].filter((s) => !s.name.startsWith('IndoTela'));
+  for (const s of all) sourceCache.set(s.id, s);
+  return all.map((s) => {
+    const isScreen = s.id.startsWith('screen:');
+    return {
       id: s.id,
       name: s.name,
-      isScreen: s.id.startsWith('screen:'),
-      thumb: s.thumbnail.toDataURL(),
-    }));
+      isScreen,
+      thumb: isScreen ? s.thumbnail.toDataURL() : null,
+      icon: !isScreen && s.appIcon && !s.appIcon.isEmpty() ? s.appIcon.toDataURL() : null,
+    };
+  });
+});
+
+ipcMain.handle('window-thumbs', async () => {
+  const windows = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 320, height: 180 } });
+  const thumbs = {};
+  for (const s of windows) {
+    if (!sourceCache.has(s.id)) sourceCache.set(s.id, s);
+    if (!s.thumbnail.isEmpty()) thumbs[s.id] = s.thumbnail.toDataURL();
+  }
+  return thumbs;
 });
 
 ipcMain.handle('select-source', (_e, id, audio) => {
