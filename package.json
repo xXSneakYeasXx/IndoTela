@@ -1,7 +1,7 @@
 {
   "name": "indotela",
   "productName": "IndoTela",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Compartilhamento de tela P2P em Full HD 60 fps entre dois PCs",
   "main": "main.js",
   "scripts": {
@@ -21,7 +21,7 @@
     "directories": { "output": "dist" },
     "electronDist": "node_modules/electron/dist",
     "electronVersion": "45.7.0",
-    "files": ["main.js", "preload.js", "updater.js", "renderer/**/*", "icones/icone-oficial.png", "node_modules/peerjs/dist/peerjs.min.js", "package.json"],
+    "files": ["main.js", "preload.js", "updater.js", "turn-config.json", "renderer/**/*", "icones/icone-oficial.png", "node_modules/peerjs/dist/peerjs.min.js", "package.json"],
     "win": { "target": "portable", "icon": "icones/icone-oficial.png" },
     "portable": { "artifactName": "IndoTela-portable.exe" }
   }

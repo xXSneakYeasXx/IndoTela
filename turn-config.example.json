@@ -1,0 +1,5 @@
+{
+  "urls": ["turn:SEU-SERVIDOR:3478", "turn:SEU-SERVIDOR:3478?transport=tcp"],
+  "username": "usuario-do-servidor-turn",
+  "credential": "senha-do-servidor-turn"
+}

@@ -95,6 +95,17 @@ ipcMain.handle('window-thumbs', async () => {
   return thumbs;
 });
 
+// Relay (TURN) server for when a direct connection is impossible. turn-config.json is kept out of git
+// (see turn-config.example.json) and packed into the .exe at build time.
+ipcMain.handle('ice-config', () => {
+  let turn = null;
+  try {
+    const c = JSON.parse(require('fs').readFileSync(path.join(__dirname, 'turn-config.json'), 'utf8'));
+    if (c.urls && c.username && c.credential) turn = { urls: c.urls, username: c.username, credential: c.credential };
+  } catch (_) {}
+  return { turn, forceRelay: process.env.INDOTELA_FORCE_RELAY === '1' };
+});
+
 ipcMain.handle('select-source', (_e, id, audio) => {
   pendingSource = { id, audio: !!audio };
   return true;

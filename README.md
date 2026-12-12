@@ -12,7 +12,9 @@ Aplicativo portátil para Windows (um `.exe` só, sem instalar).
 
 ## Como funciona
 - **Electron + WebRTC**, com o vídeo indo direto de um PC para o outro (P2P).
-- O servidor gratuito do **PeerJS** é usado só para os dois se acharem pelo código. Se a conexão direta for impossível (CGNAT), o vídeo passa por um servidor TURN gratuito do PeerJS.
+- O servidor gratuito do **PeerJS** é usado só para os dois se acharem pelo código.
+- Se a conexão direta for impossível (CGNAT), o vídeo passa por um servidor de retransmissão (TURN) da **ExpressTURN**. O usuário e a senha ficam em `turn-config.json`, que vai dentro do `.exe` mas fica fora do Git. Para gerar o `.exe` você mesmo, copie `turn-config.example.json` para `turn-config.json` e preencha com o seu servidor.
+- **Atualização automática:** ao abrir, o `.exe` lê o `latest.json` da última versão publicada, baixa a versão nova, confere o SHA-256, troca o arquivo e reabre.
 - A resolução e os 60 fps ficam travados (`degradationPreference: maintain-framerate-and-resolution`). A faixa de bitrate é fixada no SDP para a qualidade não oscilar.
 - O vídeo é comprimido pela placa de vídeo (H.264 via Media Foundation). Também dá para escolher VP9 ou AV1.
 - Os números no canto do vídeo mostram resolução, fps, Mbps, codec, ping, se a conexão é direta e o que está limitando a qualidade.
@@ -21,7 +23,7 @@ Aplicativo portátil para Windows (um `.exe` só, sem instalar).
 ```
 npm install
 npm start          # roda o app
-npm run dist       # gera dist/IndoTela-portable.exe
+npm run dist       # gera dist/IndoTela-portable.exe e dist/latest.json (publique os dois juntos)
 ```
 
 ## Ícones
@@ -30,4 +32,5 @@ npm run dist       # gera dist/IndoTela-portable.exe
 ## Pendências
 - [x] Escolher o ícone oficial entre os 4 modelos e colocar no .exe
 - [ ] Testar entre duas casas diferentes (internet real)
-- [ ] Avaliar um servidor próprio de sinalização/TURN, para não depender do PeerJS gratuito
+- [x] Servidor de retransmissão (TURN) funcionando, com a ExpressTURN
+- [ ] Avaliar um servidor próprio de sinalização, para não depender do PeerJS gratuito

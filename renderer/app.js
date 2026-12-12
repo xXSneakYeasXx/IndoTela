@@ -3,9 +3,8 @@
 // ---------- Config ----------
 const ICE = {
   iceServers: [
-    { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
-    // Free relay from the PeerJS project, used only when a direct connection is impossible (e.g. CGNAT)
-    { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+    { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+    // the relay (TURN) server is added at startup from turn-config.json, see main.js
   ],
   bundlePolicy: 'max-bundle',
 };
@@ -471,4 +470,8 @@ window.tela.version().then((v) => {
   localStorage.setItem('version', v);
 });
 
-startPeer();
+// relay server first (used only when the two PCs can't connect directly), then go online
+window.tela.iceConfig().then((cfg) => {
+  if (cfg.turn) ICE.iceServers.push(cfg.turn);
+  if (cfg.forceRelay) ICE.iceTransportPolicy = 'relay';
+}).catch(() => {}).finally(startPeer);
