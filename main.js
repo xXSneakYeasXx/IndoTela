@@ -1,6 +1,9 @@
-﻿const { app, BrowserWindow, desktopCapturer, session, ipcMain } = require('electron');
+const { app, BrowserWindow, desktopCapturer, session, ipcMain } = require('electron');
 const path = require('path');
 const updater = require('./updater');
+
+// Started by an update to replace the old .exe: no window, see updater.js
+const swapping = updater.handleSwapMode();
 
 // Prefer GPU encoding/decoding and avoid throttling when the window is in background
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
@@ -102,5 +105,5 @@ ipcMain.handle('toggle-fullscreen', () => {
   return win ? win.isFullScreen() : false;
 });
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => { if (!swapping) createWindow(); });
 app.on('window-all-closed', () => app.quit());

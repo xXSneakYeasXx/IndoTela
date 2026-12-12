@@ -6,7 +6,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable"
+    "dist": "electron-builder --win portable && node scripts/latest-json.js"
   },
   "dependencies": {
     "peerjs": "^1.5.5"

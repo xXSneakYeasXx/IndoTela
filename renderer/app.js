@@ -240,17 +240,35 @@ function closeOut() {
 }
 
 // ---------- Incoming (friend's screen) ----------
+const placeholderDefault = { title: $('placeholderTitle').innerHTML, text: $('placeholderText').innerHTML };
+function setPlaceholder(title, text) {
+  $('placeholderTitle').innerHTML = title;
+  $('placeholderText').innerHTML = text;
+  ui.remotePlaceholder.classList.remove('hidden');
+}
+const CONNECT_FAIL_TEXT = 'A internet de um de vocês não deixou os dois computadores se ligarem direto, '
+  + 'e o servidor de retransmissão não respondeu.<br />Tentem de novo: parem e voltem a compartilhar a tela.';
+let noVideoTimer = null;
+
 async function handleOffer(sdp) {
   closeIn();
+  setPlaceholder('Conectando o vídeo…', 'Seu amigo começou a compartilhar a tela. Isso leva alguns segundos.');
   pcIn = new RTCPeerConnection(ICE);
   pcIn.onicecandidate = (e) => e.candidate && send({ t: 'ice', to: 'out', c: e.candidate.toJSON() });
+  const thisPc = pcIn;
+  pcIn.oniceconnectionstatechange = () => {
+    if (thisPc === pcIn && thisPc.iceConnectionState === 'failed') setPlaceholder('Não foi possível ligar os dois computadores', CONNECT_FAIL_TEXT);
+  };
+  // no picture after 20 s: say so instead of leaving a black screen
+  noVideoTimer = setTimeout(() => {
+    if (thisPc === pcIn && !ui.remoteVideo.videoWidth) setPlaceholder('O vídeo não chegou', CONNECT_FAIL_TEXT);
+  }, 20000);
   const remoteStream = new MediaStream();
   pcIn.ontrack = (e) => {
     remoteStream.addTrack(e.track);
     try { e.receiver.jitterBufferTarget = 40; } catch (_) {}
     ui.remoteVideo.srcObject = remoteStream;
     ui.remoteVideo.volume = parseFloat(ui.volume.value);
-    ui.remotePlaceholder.classList.add('hidden');
     ui.remoteStats.classList.remove('hidden');
     ui.remoteVideo.play().catch(() => {});
   };
@@ -262,11 +280,15 @@ async function handleOffer(sdp) {
   send({ t: 'answer', sdp: pcIn.localDescription.sdp });
 }
 
+// the placeholder only goes away once real frames arrive
+ui.remoteVideo.addEventListener('loadeddata', () => ui.remotePlaceholder.classList.add('hidden'));
+
 function closeIn() {
   if (pcIn) { pcIn.close(); pcIn = null; }
+  clearTimeout(noVideoTimer);
   inQueue = [];
   ui.remoteVideo.srcObject = null;
-  ui.remotePlaceholder.classList.remove('hidden');
+  setPlaceholder(placeholderDefault.title, placeholderDefault.text);
   ui.remoteStats.classList.add('hidden');
 }
 

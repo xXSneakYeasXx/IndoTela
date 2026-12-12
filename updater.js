@@ -1,8 +1,9 @@
 // Self-update for the portable .exe, using the repository's GitHub Releases.
 //
-// On start: ask GitHub for the latest release; if its version is newer, download the .exe next to the
-// current one, check its SHA-256 against the digest GitHub publishes, then hand over to a small hidden
-// PowerShell script that waits for this app to close, swaps the file and starts the new version.
+// On start: read latest.json from the latest release; if its version is newer, download the .exe next to
+// the current one and check its SHA-256. Then the downloaded .exe is started in "swap mode": it waits for
+// this app to close, copies itself over the old .exe and starts it. No scripts are involved (antivirus
+// programs tend to block hidden PowerShell), and Windows does not let a running .exe be renamed.
 const { app, net, ipcMain } = require('electron');
 const { spawn } = require('child_process');
 const crypto = require('crypto');
@@ -11,11 +12,14 @@ const path = require('path');
 
 const REPO = 'xXSneakYeasXx/IndoTela';
 const ASSET = 'IndoTela-portable.exe';
+const UPDATE_PREFIX = '.IndoTela-update-';
+const SWAP_ARG = '--indotela-swap=';
 
 let win = null;
 let busy = false;          // connected to a friend or sharing: don't restart on our own
 let ready = null;          // { version, file } once downloaded and verified
 let applying = false;
+let downloadingFile = null;
 
 function send(status) {
   if (win && !win.isDestroyed()) win.webContents.send('update-status', status);
@@ -33,22 +37,23 @@ async function check() {
   const exe = process.env.PORTABLE_EXECUTABLE_FILE; // set only when running from the portable .exe
   if (!app.isPackaged || !exe) return;
 
-  const res = await net.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
-    headers: { 'User-Agent': 'IndoTela-updater', Accept: 'application/vnd.github+json' },
+  // latest.json is a release asset (made by scripts/latest-json.js). Release download links have no
+  // rate limit, unlike the GitHub API (60 requests/hour per IP without login).
+  const res = await net.fetch(`https://github.com/${REPO}/releases/latest/download/latest.json`, {
+    headers: { 'User-Agent': 'IndoTela-updater' },
   });
   if (!res.ok) throw new Error('GitHub respondeu ' + res.status);
-  const rel = await res.json();
-  const version = String(rel.tag_name || '').replace(/^v/i, '');
+  const info = await res.json();
+  const version = String(info.version || '');
   if (!/^\d+\.\d+\.\d+$/.test(version) || !newer(version, app.getVersion())) return;
+  const sha256 = String(info.sha256 || '').toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(sha256)) throw new Error('latest.json sem a verificação SHA-256');
 
-  const asset = (rel.assets || []).find((a) => a.name === ASSET);
-  const digest = asset && /^sha256:([0-9a-f]{64})$/i.exec(asset.digest || '');
-  if (!asset || !digest) throw new Error('versão nova sem o arquivo ou sem a verificação SHA-256');
-
-  const target = path.join(path.dirname(exe), `.${ASSET}.${version}.download`);
+  const target = path.join(path.dirname(exe), `${UPDATE_PREFIX}${version}.exe`);
   send({ state: 'downloading', version, pct: 0 });
-  await download(asset.browser_download_url, target, asset.size, digest[1].toLowerCase(), (pct) =>
-    send({ state: 'downloading', version, pct }));
+  downloadingFile = target;
+  await download(`https://github.com/${REPO}/releases/download/v${version}/${ASSET}`, target, info.size,
+    sha256, (pct) => send({ state: 'downloading', version, pct }));
 
   ready = { version, file: target, exe };
   if (busy) send({ state: 'ready', version });
@@ -88,25 +93,38 @@ async function download(url, file, size, sha256, onPct) {
   }
 }
 
-// Swap the .exe once this app (and the portable launcher holding the file) has closed.
+// Start the downloaded .exe in swap mode; it replaces this .exe once this app has closed.
 function apply(relaunch) {
   if (!ready || applying) return;
   applying = true;
-  const q = (s) => "'" + s.replace(/'/g, "''") + "'";
-  const script = [
-    `$new = ${q(ready.file)}; $old = ${q(ready.exe)}; $ok = $false`,
-    'for ($i = 0; $i -lt 90 -and -not $ok; $i++) {',
-    '  try { Move-Item -LiteralPath $new -Destination $old -Force -ErrorAction Stop; $ok = $true }',
-    '  catch { Start-Sleep -Milliseconds 700 }',
-    '}',
-    'if (-not $ok) { Remove-Item -LiteralPath $new -Force -ErrorAction SilentlyContinue }',
-    relaunch ? 'Start-Process -FilePath $old' : '',
-  ].join('\n');
-  const encoded = Buffer.from(script, 'utf16le').toString('base64');
-  const ps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
-    '-WindowStyle', 'Hidden', '-EncodedCommand', encoded], { detached: true, stdio: 'ignore', windowsHide: true });
-  ps.unref();
+  const args = [SWAP_ARG + ready.exe];
+  if (!relaunch) args.push('--indotela-no-start');
+  const child = spawn(ready.file, args, { detached: true, stdio: 'ignore' });
+  child.unref();
   if (relaunch) app.quit();
+}
+
+// Called first thing by main.js. Returns true when this process was started to do a swap, in which
+// case main.js opens no window: we wait for the old .exe to be released, copy ourselves over it,
+// start it and exit.
+function handleSwapMode() {
+  const arg = process.argv.find((a) => a.startsWith(SWAP_ARG));
+  if (!arg) return false;
+  const oldExe = arg.slice(SWAP_ARG.length);
+  const self = process.env.PORTABLE_EXECUTABLE_FILE;
+  const start = !process.argv.includes('--indotela-no-start');
+  app.whenReady().then(async () => {
+    let ok = false;
+    if (self && path.basename(self).startsWith(UPDATE_PREFIX) && path.extname(oldExe).toLowerCase() === '.exe') {
+      for (let i = 0; i < 120 && !ok; i++) {
+        try { fs.copyFileSync(self, oldExe); ok = true; } // fails while the old app still holds the file
+        catch (_) { await new Promise((r) => setTimeout(r, 500)); }
+      }
+    }
+    if (start) spawn(oldExe, [], { detached: true, stdio: 'ignore' }).unref();
+    app.exit(ok ? 0 : 1);
+  });
+  return true;
 }
 
 function cleanupOldDownloads() {
@@ -115,7 +133,9 @@ function cleanupOldDownloads() {
   try {
     const dir = path.dirname(exe);
     for (const f of fs.readdirSync(dir)) {
-      if (f.startsWith(`.${ASSET}.`) && f.endsWith('.download')) fs.rmSync(path.join(dir, f), { force: true });
+      const leftover = (f.startsWith(UPDATE_PREFIX) && f.endsWith('.exe'))
+        || (f.startsWith(`.${ASSET}.`) && f.endsWith('.download'));
+      if (leftover && path.join(dir, f) !== downloadingFile) fs.rmSync(path.join(dir, f), { force: true });
     }
   } catch (_) {}
 }
@@ -129,7 +149,8 @@ function init(mainWindow) {
   app.on('will-quit', () => { if (ready && !applying) apply(false); });
 
   win.webContents.once('did-finish-load', () => {
-    cleanupOldDownloads();
+    // the swap helper may still be closing right after an update, so tidy up a bit later
+    setTimeout(cleanupOldDownloads, 15000);
     check().catch((e) => {
       console.warn('update check failed:', e.message);
       send({ state: 'error', message: e.message });
@@ -137,4 +158,4 @@ function init(mainWindow) {
   });
 }
 
-module.exports = { init };
+module.exports = { init, handleSwapMode };
