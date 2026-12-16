@@ -22,6 +22,8 @@ const ui = {
   muteBtn: $('muteBtn'), volume: $('volume'), fsBtn: $('fsBtn'),
   picker: $('picker'), screens: $('screens'), windows: $('windows'), pickerClose: $('pickerClose'),
   toast: $('toast'),
+  recentBtn: $('recentBtn'), recentPanel: $('recentPanel'), recentList: $('recentList'),
+  request: $('request'), requestTitle: $('requestTitle'), acceptBtn: $('acceptBtn'), rejectBtn: $('rejectBtn'),
 };
 
 // ---------- Settings (persisted) ----------
@@ -54,6 +56,9 @@ const toPeerId = (code) => ID_PREFIX + code.toLowerCase();
 let peer = null;
 let myCode = localStorage.getItem('myCode') || randomCode();
 let conn = null;          // PeerJS DataConnection used only for signaling
+let accepted = false;     // the friend allowed the connection (or I allowed theirs)
+let myName = '';          // shown to the friend in the request and in their recent list
+const linked = () => !!(conn && conn.open && accepted);
 let localStream = null;   // my captured screen
 let currentSourceId = null; // what I'm sharing, so settings can be reapplied without the picker
 let pcOut = null;         // my screen -> friend
@@ -71,7 +76,7 @@ function startPeer() {
     if (!conn) setStatus('Pronto: aguardando amigo', 'off');
   });
   peer.on('connection', (c) => {
-    if (conn && conn.open) { c.on('open', () => { c.send({ t: 'busy' }); setTimeout(() => c.close(), 500); }); return; }
+    if (conn) { c.on('open', () => { c.send({ t: 'busy' }); setTimeout(() => c.close(), 500); }); return; }
     attachConn(c);
   });
   peer.on('disconnected', () => {
@@ -92,23 +97,127 @@ function startPeer() {
   });
 }
 
-function attachConn(c) {
-  conn = c;
-  setStatus('Conectando ao amigo…', 'wait');
+const codeOf = (c) => c.peer.slice(ID_PREFIX.length).toUpperCase();
+
+// Outgoing: I send "hello" and wait for the friend to click Permitir.
+// Incoming: nothing happens until their "hello" arrives and I answer the request.
+function attachConn(c, outgoing) {
+  conn = c; accepted = false;
+  setStatus(outgoing ? 'Chamando o amigo…' : 'Pedido de conexão…', 'wait');
   c.on('open', () => {
-    setStatus('Conectado com ' + c.peer.slice(ID_PREFIX.length).toUpperCase(), 'on');
-    ui.connectBtn.classList.add('hidden'); ui.disconnectBtn.classList.remove('hidden');
-    ui.friendCode.value = c.peer.slice(ID_PREFIX.length).toUpperCase(); ui.friendCode.disabled = true;
-    toast('Conectado! Agora cada um pode compartilhar a tela.');
-    if (localStream) startOutgoing();
+    if (!outgoing) return;
+    c.send({ t: 'hello', name: myName });
+    setStatus('Aguardando seu amigo permitir…', 'wait');
   });
   c.on('data', onSignal);
   c.on('close', () => { if (conn === c) onFriendGone(); });
   c.on('error', (e) => console.warn('conn error', e));
 }
 
-function onFriendGone() {
+function markLinked(name) {
+  accepted = true;
+  const code = codeOf(conn);
+  const known = loadRecent().find((r) => r.code === code);
+  const label = (known && known.alias) || name || code;
+  setStatus('Conectado com ' + label, 'on');
+  ui.connectBtn.classList.add('hidden'); ui.disconnectBtn.classList.remove('hidden');
+  ui.friendCode.value = code; ui.friendCode.disabled = true;
+  rememberRecent(code, name);
+  toast('Conectado! Agora cada um pode compartilhar a tela.');
+  if (localStream) startOutgoing();
+}
+
+// ---------- Connection request (friend side) ----------
+let requestTimer = null;
+function showRequest(name) {
+  const code = codeOf(conn);
+  ui.requestTitle.textContent = (name || 'Alguém') + ' (' + code + ')';
+  ui.request.classList.remove('hidden');
+  window.tela.attention();
+  clearTimeout(requestTimer);
+  requestTimer = setTimeout(() => answerRequest(false), 60000); // nobody answered
+}
+function hideRequest() { clearTimeout(requestTimer); ui.request.classList.add('hidden'); }
+function answerRequest(ok) {
+  hideRequest();
+  if (!conn || !conn.open) return;
+  if (ok) { conn.send({ t: 'accept', name: myName }); markLinked(conn._friendName); return; }
+  const c = conn;
+  c.send({ t: 'reject' });
   conn = null;
+  setTimeout(() => c.close(), 500);
+  resetConnectUi();
+  setStatus('Pronto: aguardando amigo', 'off');
+}
+ui.acceptBtn.onclick = () => answerRequest(true);
+ui.rejectBtn.onclick = () => answerRequest(false);
+
+// ---------- Recent connections ----------
+const loadRecent = () => { try { return JSON.parse(localStorage.getItem('recent') || '[]'); } catch (_) { return []; } };
+function rememberRecent(code, name) {
+  const list = loadRecent().filter((r) => r.code !== code);
+  const old = loadRecent().find((r) => r.code === code);
+  list.unshift({ code, name: name || (old && old.name) || '', alias: (old && old.alias) || '', last: Date.now() });
+  localStorage.setItem('recent', JSON.stringify(list.slice(0, 15)));
+  renderRecent();
+}
+function renameRecent(code, alias) {
+  localStorage.setItem('recent', JSON.stringify(loadRecent().map((r) => (r.code === code ? { ...r, alias } : r))));
+  renderRecent();
+}
+function forgetRecent(code) {
+  localStorage.setItem('recent', JSON.stringify(loadRecent().filter((r) => r.code !== code)));
+  renderRecent();
+}
+function timeAgo(t) {
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'agora';
+  if (m < 60) return 'há ' + m + ' min';
+  const h = Math.round(m / 60);
+  if (h < 24) return 'há ' + h + ' h';
+  const d = Math.round(h / 24);
+  return d === 1 ? 'ontem' : 'há ' + d + ' dias';
+}
+function renderRecent() {
+  const list = loadRecent();
+  ui.recentList.innerHTML = '';
+  if (!list.length) {
+    ui.recentList.innerHTML = '<div class="recent-empty">Ninguém ainda. Depois da primeira conexão, o amigo aparece aqui e é só clicar.</div>';
+    return;
+  }
+  for (const r of list) {
+    const row = document.createElement('div'); row.className = 'recent-item';
+    const info = document.createElement('div'); info.className = 'recent-info';
+    const nm = document.createElement('div'); nm.className = 'recent-name'; nm.textContent = r.alias || r.name || 'Amigo'; nm.title = 'Clique duas vezes para dar um apelido';
+    nm.ondblclick = () => editAlias(nm, r);
+    const sub = document.createElement('div'); sub.className = 'recent-sub'; sub.textContent = r.code + ' · ' + timeAgo(r.last);
+    info.append(nm, sub);
+    const go = document.createElement('button'); go.className = 'primary small'; go.textContent = 'Conectar';
+    go.onclick = () => { ui.recentPanel.classList.add('hidden'); if (conn) return toast('Desconecte antes de chamar outra pessoa.'); ui.friendCode.value = r.code; ui.connectBtn.click(); };
+    const del = document.createElement('button'); del.className = 'ghost small'; del.textContent = '✕'; del.title = 'Tirar da lista';
+    del.onclick = (e) => { e.stopPropagation(); forgetRecent(r.code); };
+    const ren = document.createElement('button'); ren.className = 'ghost small'; ren.textContent = '✎'; ren.title = 'Dar um apelido';
+    ren.onclick = () => editAlias(nm, r);
+    row.append(info, go, ren, del);
+    ui.recentList.append(row);
+  }
+}
+function editAlias(nm, r) {
+  const inp = document.createElement('input');
+  inp.value = r.alias || r.name || ''; inp.maxLength = 40; inp.className = 'recent-edit';
+  nm.replaceWith(inp); inp.focus(); inp.select();
+  let done = false;
+  const save = (keep) => { if (done) return; done = true; if (keep) renameRecent(r.code, inp.value.trim()); else renderRecent(); };
+  inp.onkeydown = (e) => { if (e.key === 'Enter') save(true); if (e.key === 'Escape') save(false); };
+  inp.onblur = () => save(true);
+}
+ui.recentBtn.onclick = (e) => { e.stopPropagation(); renderRecent(); ui.recentPanel.classList.toggle('hidden'); };
+ui.recentPanel.onclick = (e) => e.stopPropagation();
+document.addEventListener('click', () => ui.recentPanel.classList.add('hidden'));
+
+function onFriendGone() {
+  conn = null; accepted = false;
+  hideRequest();
   closeOut(); closeIn();
   resetConnectUi();
   setStatus('Amigo desconectou', 'off');
@@ -117,11 +226,15 @@ function resetConnectUi() {
   ui.connectBtn.classList.remove('hidden'); ui.connectBtn.disabled = false;
   ui.disconnectBtn.classList.add('hidden'); ui.friendCode.disabled = false;
 }
-const send = (msg) => { if (conn && conn.open) conn.send(msg); };
+const send = (msg) => { if (linked()) conn.send(msg); };
 
 async function onSignal(m) {
   try {
     if (m.t === 'busy') { toast('Seu amigo já está conectado com outra pessoa.'); conn.close(); return; }
+    if (m.t === 'hello' && !accepted) { conn._friendName = String(m.name || '').slice(0, 40); showRequest(conn._friendName); return; }
+    if (m.t === 'accept' && !accepted) { markLinked(String(m.name || '').slice(0, 40)); return; }
+    if (m.t === 'reject') { toast('Seu amigo recusou a conexão.'); const c = conn; conn = null; c.close(); resetConnectUi(); setStatus('Pedido recusado', 'err'); return; }
+    if (!accepted) return; // nothing else is allowed before the friend says yes
     if (m.t === 'offer') return await handleOffer(m.sdp);
     if (m.t === 'answer' && pcOut) {
       await pcOut.setRemoteDescription({ type: 'answer', sdp: tuneSdp(m.sdp) });
@@ -191,7 +304,7 @@ function preferCodec(transceiver, name) {
 // ---------- Outgoing (my screen) ----------
 async function startOutgoing() {
   closeOut();
-  if (!localStream || !conn || !conn.open) return;
+  if (!localStream || !linked()) return;
   pcOut = new RTCPeerConnection(ICE);
   pcOut.onicecandidate = (e) => e.candidate && send({ t: 'ice', to: 'in', c: e.candidate.toJSON() });
   pcOut.onconnectionstatechange = () => {
@@ -347,8 +460,8 @@ async function startCapture(sourceId, silent = false) {
   ui.shareBtn.textContent = 'Trocar tela';
   ui.stopBtn.classList.remove('hidden');
   if (settings.audio && !localStream.getAudioTracks().length) toast('Áudio do PC indisponível: enviando só o vídeo.');
-  if (silent) { if (conn && conn.open) startOutgoing(); return true; }
-  if (conn && conn.open) startOutgoing();
+  if (silent) { if (linked()) startOutgoing(); return true; }
+  if (linked()) startOutgoing();
   else toast('Tela pronta. Ela vai ser enviada assim que vocês conectarem.');
 }
 
@@ -411,11 +524,14 @@ ui.connectBtn.onclick = () => {
   if (code === myCode) return toast('Esse é o seu próprio código 🙂');
   if (!peer || !peer.open) return toast('Ainda conectando ao servidor, tente em alguns segundos.');
   ui.connectBtn.disabled = true;
-  attachConn(peer.connect(toPeerId(code), { reliable: true, serialization: 'json' }));
-  setTimeout(() => { if (conn && !conn.open) { conn.close(); conn = null; resetConnectUi(); setStatus('Amigo não respondeu', 'err'); } }, 15000);
+  const c = peer.connect(toPeerId(code), { reliable: true, serialization: 'json' });
+  attachConn(c, true);
+  // 15 s to reach the friend's app, then 60 s for them to click Permitir
+  setTimeout(() => { if (conn === c && !c.open) { c.close(); conn = null; resetConnectUi(); setStatus('Amigo não respondeu', 'err'); } }, 15000);
+  setTimeout(() => { if (conn === c && !accepted) { c.close(); conn = null; resetConnectUi(); setStatus('Seu amigo não respondeu o pedido', 'err'); } }, 75000);
 };
 ui.friendCode.addEventListener('keydown', (e) => { if (e.key === 'Enter') ui.connectBtn.click(); });
-ui.disconnectBtn.onclick = () => { if (conn) conn.close(); onFriendGone(); setStatus('Pronto: aguardando amigo', 'off'); };
+ui.disconnectBtn.onclick = () => { const c = conn; onFriendGone(); if (c) c.close(); setStatus('Pronto: aguardando amigo', 'off'); };
 ui.shareBtn.onclick = openPicker;
 ui.stopBtn.onclick = () => stopCapture(true);
 ui.pickerClose.onclick = () => { pickerRun++; ui.picker.classList.add('hidden'); };
@@ -452,7 +568,7 @@ const upd = { bar: $('updateBar'), text: $('updateText'), fill: $('updateFill'),
 let lastBusy = null;
 setInterval(() => {
   // while connected or sharing, a downloaded update waits instead of restarting the app
-  const busy = !!(conn && conn.open) || !!localStream;
+  const busy = linked() || !!localStream;
   if (busy !== lastBusy) { lastBusy = busy; window.tela.setBusy(busy); }
 }, 500);
 
@@ -484,3 +600,4 @@ window.tela.iceConfig().then((cfg) => {
   if (cfg.turn) ICE.iceServers.push(cfg.turn);
   if (cfg.forceRelay) ICE.iceTransportPolicy = 'relay';
 }).catch(() => {}).finally(startPeer);
+window.tela.userName().then((n) => { myName = String(n || '').slice(0, 40); }).catch(() => {});

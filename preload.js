@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('tela', {
   selectSource: (id, audio) => ipcRenderer.invoke('select-source', id, audio),
   iceConfig: () => ipcRenderer.invoke('ice-config'),
   toggleFullscreen: () => ipcRenderer.invoke('toggle-fullscreen'),
+  userName: () => ipcRenderer.invoke('user-name'),
+  attention: () => ipcRenderer.send('attention'),
   // auto-update
   version: () => ipcRenderer.invoke('app-version'),
   onUpdate: (cb) => ipcRenderer.on('update-status', (_e, status) => cb(status)),

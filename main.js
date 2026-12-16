@@ -111,6 +111,12 @@ ipcMain.handle('select-source', (_e, id, audio) => {
   return true;
 });
 
+ipcMain.handle('user-name', () => {
+  try { return require('os').userInfo().username || ''; } catch (_) { return ''; }
+});
+// an incoming connection request blinks the taskbar button when the app is not in front
+ipcMain.on('attention', () => { if (win && !win.isFocused()) win.flashFrame(true); });
+
 ipcMain.handle('toggle-fullscreen', () => {
   if (win) win.setFullScreen(!win.isFullScreen());
   return win ? win.isFullScreen() : false;

@@ -20,6 +20,11 @@
       <input id="friendCode" maxlength="6" placeholder="Código do amigo" spellcheck="false" />
       <button id="connectBtn">Conectar</button>
       <button id="disconnectBtn" class="ghost hidden">Desconectar</button>
+      <button id="recentBtn" class="ghost" title="Conectar com alguém que você já conectou antes">Recentes ▾</button>
+      <div id="recentPanel" class="dropdown hidden">
+        <div class="dropdown-head">Conexões recentes</div>
+        <div id="recentList"></div>
+      </div>
     </div>
 
     <div id="status" class="pill off">Iniciando…</div>
@@ -95,6 +100,17 @@
       <div id="screens" class="grid"></div>
       <h4>Janelas</h4>
       <div id="windows" class="grid"></div>
+    </div>
+  </div>
+
+  <div id="request" class="modal hidden">
+    <div class="modal-box request-box">
+      <h3 id="requestTitle">Pedido de conexão</h3>
+      <p>quer se conectar com você para compartilhar telas.</p>
+      <div class="request-actions">
+        <button id="rejectBtn" class="ghost">Recusar</button>
+        <button id="acceptBtn" class="primary">Permitir</button>
+      </div>
     </div>
   </div>
 
