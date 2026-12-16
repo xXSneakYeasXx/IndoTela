@@ -1,7 +1,7 @@
 {
   "name": "indotela",
   "productName": "IndoTela",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Compartilhamento de tela P2P em Full HD 60 fps entre dois PCs",
   "main": "main.js",
   "scripts": {

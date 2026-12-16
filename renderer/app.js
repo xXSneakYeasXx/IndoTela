@@ -55,6 +55,7 @@ let peer = null;
 let myCode = localStorage.getItem('myCode') || randomCode();
 let conn = null;          // PeerJS DataConnection used only for signaling
 let localStream = null;   // my captured screen
+let currentSourceId = null; // what I'm sharing, so settings can be reapplied without the picker
 let pcOut = null;         // my screen -> friend
 let pcIn = null;          // friend's screen -> me
 let outQueue = [], inQueue = []; // ICE candidates that arrived early
@@ -320,19 +321,20 @@ async function openPicker() {
   }
 }
 
-async function startCapture(sourceId) {
+async function startCapture(sourceId, silent = false) {
   saveSettings();
   stopCapture(false);
   const h = parseInt(settings.resolution, 10);
   const w = Math.round(h * 16 / 9);
   try {
+    currentSourceId = sourceId;
     await window.tela.selectSource(sourceId, settings.audio);
     localStream = await navigator.mediaDevices.getDisplayMedia({
       video: { width: { max: w }, height: { max: h }, frameRate: { ideal: 60, max: 60 } },
       audio: settings.audio,
     });
   } catch (e) {
-    console.error(e); toast('Não foi possível capturar a tela: ' + e.message); return;
+    console.error(e); toast('Não foi possível capturar a tela: ' + e.message); return false;
   }
   const vTrack = localStream.getVideoTracks()[0];
   // "motion" tells the encoder this is real video, not a static screencast (keeps 60 fps)
@@ -345,6 +347,7 @@ async function startCapture(sourceId) {
   ui.shareBtn.textContent = 'Trocar tela';
   ui.stopBtn.classList.remove('hidden');
   if (settings.audio && !localStream.getAudioTracks().length) toast('Áudio do PC indisponível: enviando só o vídeo.');
+  if (silent) { if (conn && conn.open) startOutgoing(); return true; }
   if (conn && conn.open) startOutgoing();
   else toast('Tela pronta. Ela vai ser enviada assim que vocês conectarem.');
 }
@@ -352,6 +355,7 @@ async function startCapture(sourceId) {
 function stopCapture(notify) {
   if (localStream) localStream.getTracks().forEach((t) => t.stop());
   localStream = null;
+  if (notify) currentSourceId = null;
   closeOut();
   if (notify) send({ t: 'stop' });
   ui.localVideo.srcObject = null;
@@ -421,9 +425,14 @@ ui.mode.onchange = ui.bitrate.onchange = () => {
   if (localStream) localStream.getVideoTracks()[0].contentHint = settings.mode === 'detail' ? 'detail' : 'motion';
   if (pcOut) { applySenderParams(); startOutgoing(); } // renegotiate so the SDP bitrate hints update too
 };
-ui.resolution.onchange = ui.codec.onchange = ui.audio.onchange = () => {
+// resolution and PC audio need a new capture of the same screen; codec only needs renegotiation
+ui.resolution.onchange = ui.audio.onchange = async () => {
   saveSettings();
-  if (localStream) toast('Clique em "Trocar tela" para aplicar essa mudança.');
+  if (localStream && currentSourceId) { if (await startCapture(currentSourceId, true)) toast('Mudança aplicada.', 1800); }
+};
+ui.codec.onchange = () => {
+  saveSettings();
+  if (pcOut) { startOutgoing(); toast('Mudança aplicada.', 1800); }
 };
 
 ui.volume.oninput = () => { ui.remoteVideo.volume = parseFloat(ui.volume.value); ui.remoteVideo.muted = false; ui.muteBtn.textContent = '🔊'; };
