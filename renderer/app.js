@@ -73,7 +73,7 @@ function startPeer() {
 
   peer.on('open', () => {
     localStorage.setItem('myCode', myCode);
-    if (!conn) setStatus('Pronto: aguardando amigo', 'off');
+    syncStatus();
   });
   peer.on('connection', (c) => {
     if (conn) { c.on('open', () => { c.send({ t: 'busy' }); setTimeout(() => c.close(), 500); }); return; }
@@ -91,11 +91,36 @@ function startPeer() {
       toast('Não achei esse código. Confira se o app do seu amigo está aberto.');
       resetConnectUi();
     } else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) {
-      setStatus('Sem conexão com o servidor, tentando de novo…', 'err');
+      // once linked, the video goes PC to PC and doesn't need this server: reconnect quietly
+      if (!linked()) setStatus('Sem conexão com o servidor, tentando de novo…', 'err');
       setTimeout(() => { if (peer.disconnected && !peer.destroyed) peer.reconnect(); }, 3000);
     }
   });
 }
+
+// ---------- Status sync ----------
+// Every few seconds the pill is rebuilt from the real state, and the two apps ping each other,
+// so a dropped signaling socket or a brief hiccup never leaves a stale "connection lost" message.
+let friendLabel = '';
+let lastHeard = 0;
+function syncStatus() {
+  if (linked()) {
+    const silent = Date.now() - lastHeard > 15000;
+    if (silent) setStatus('Conexão instável com ' + friendLabel + '…', 'wait');
+    else setStatus('Conectado com ' + friendLabel, 'on');
+    return;
+  }
+  if (conn) return; // calling / waiting for permission: that flow owns the message
+  if (!peer || peer.destroyed) return;
+  if (peer.open) {
+    if (!/^(Amigo|Pedido|Código|Seu amigo)/.test(ui.status.textContent)) setStatus('Pronto: aguardando amigo', 'off');
+  } else setStatus('Sem conexão com o servidor, tentando de novo…', 'err');
+}
+setInterval(() => {
+  if (linked()) { try { conn.send({ t: 'ping' }); } catch (_) {} }
+  if (peer && !peer.destroyed && peer.disconnected) { try { peer.reconnect(); } catch (_) {} }
+  syncStatus();
+}, 5000);
 
 const codeOf = (c) => c.peer.slice(ID_PREFIX.length).toUpperCase();
 
@@ -119,6 +144,7 @@ function markLinked(name) {
   const code = codeOf(conn);
   const known = loadRecent().find((r) => r.code === code);
   const label = (known && known.alias) || name || code;
+  friendLabel = label; lastHeard = Date.now();
   setStatus('Conectado com ' + label, 'on');
   ui.connectBtn.classList.add('hidden'); ui.disconnectBtn.classList.remove('hidden');
   ui.friendCode.value = code; ui.friendCode.disabled = true;
@@ -229,7 +255,9 @@ function resetConnectUi() {
 const send = (msg) => { if (linked()) conn.send(msg); };
 
 async function onSignal(m) {
+  lastHeard = Date.now();
   try {
+    if (m.t === 'ping') { if (ui.status.className.includes('wait') && linked()) syncStatus(); return; }
     if (m.t === 'busy') { toast('Seu amigo já está conectado com outra pessoa.'); conn.close(); return; }
     if (m.t === 'hello' && !accepted) { conn._friendName = String(m.name || '').slice(0, 40); showRequest(conn._friendName); return; }
     if (m.t === 'accept' && !accepted) { markLinked(String(m.name || '').slice(0, 40)); return; }
