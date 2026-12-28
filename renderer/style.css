@@ -136,7 +136,8 @@ body.pip-hidden .pip { display: none; }
 
 /* Remote control */
 #ctlStop { display: none; }
-body.driving #remoteVideo { cursor: none; } /* the friend's own cursor is already in the picture */
+/* My own cursor moves at once; the friend's, in the picture, arrives a whole round trip later */
+body.driving #remoteVideo { cursor: default; }
 body.driving .pip { display: none; }
 body.driving:not(.fullscreen) .remote-controls { display: none; } /* the toolbar has the stop button; keep the friend's corners free */
 body.driving.fullscreen .remote-controls { right: auto; left: 50%; transform: translateX(-50%); top: 0; opacity: .85; }

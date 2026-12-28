@@ -1,6 +1,8 @@
 'use strict';
 // Remote control between the two apps. "Hosting" = the friend uses my PC; "driving" = I use theirs.
-// Messages: ctl-ask, ctl-yes, ctl-no {why}, ctl-in {e: events}, ctl-end.
+// Messages: ctl-ask, ctl-yes {fast}, ctl-no {why}, ctl-in {e: events, n: order}, ctl-end.
+// Plain mouse moves go through a second channel that never resends, so a lost packet doesn't hold up
+// the next ones. Clicks and keys stay on the reliable one.
 const ctlUi = {
   btn: $('ctlBtn'), stop: $('ctlStop'), box: $('ctlRequest'), title: $('ctlTitle'),
   accept: $('ctlAccept'), reject: $('ctlReject'),
@@ -15,6 +17,28 @@ const remoteControl = {
   timer: null,
   autoShared: false, // the screen is being shared only because of the control, so both end together
   queue: [],
+  fast: null,        // channel for the moves
+  useFast: false,    // the friend's version listens to it
+  seq: 0,            // order of everything I send
+  seen: 0,           // newest order received, so late moves are dropped
+  lastMove: null, resend: 0,
+
+  // both sides open the same numbered channel, so nothing has to be negotiated
+  openFast(c) {
+    this.fast = null; this.useFast = false;
+    try {
+      const ch = c.peerConnection.createDataChannel('ctl-move', { negotiated: true, id: 200, ordered: false, maxRetransmits: 0 });
+      ch.onmessage = (e) => { if (conn === c && linked()) this.onMove(e.data); };
+      this.fast = ch;
+    } catch (e) { console.warn('ctl-move', e); }
+  },
+  onMove(data) {
+    if (!this.hosting) return;
+    let m; try { m = JSON.parse(data); } catch (_) { return; }
+    if (!Array.isArray(m) || !(m[0] > this.seen)) return;
+    this.seen = m[0];
+    window.tela.controlInput([['m', m[1], m[2]]]);
+  },
 
   async onSignal(m) {
     if (m.t === 'ctl-ask') {
@@ -29,12 +53,13 @@ const remoteControl = {
       this.timer = setTimeout(() => this.answer(false), 60000);
     } else if (m.t === 'ctl-yes' && this.waiting) {
       clearTimeout(this.timer); this.waiting = false;
-      this.setDriving(true);
+      this.setDriving(true); this.useFast = !!m.fast;
       toast('Controle liberado! Clique na tela do amigo para usar o teclado também.', 5000);
     } else if (m.t === 'ctl-no' && this.waiting) {
       clearTimeout(this.timer); this.waiting = false;
       toast(String(m.why || 'Seu amigo recusou o controle.').slice(0, 200), 5000);
     } else if (m.t === 'ctl-in' && this.hosting) {
+      if (m.n > this.seen) this.seen = m.n;
       window.tela.controlInput(m.e);
     } else if (m.t === 'ctl-end') {
       if (this.requested) this.closeRequest();
@@ -64,8 +89,8 @@ const remoteControl = {
     const r = await window.tela.controlStart(currentSourceId, friendLabel);
     if (r.ok && !linked()) return (window.tela.controlStop(), this.endAutoShare()); // gone in the meantime
     if (!r.ok) { this.endAutoShare(); toast('Não deu para liberar o controle: ' + r.error, 5000); return send({ t: 'ctl-no', why: 'Não deu para liberar o controle no PC do amigo.' }); }
-    this.hosting = true;
-    send({ t: 'ctl-yes' });
+    this.hosting = true; this.seen = 0;
+    send({ t: 'ctl-yes', fast: !!this.fast });
   },
   stopHosting() {
     if (this.requested) { this.closeRequest(); send({ t: 'ctl-no' }); }
@@ -90,7 +115,7 @@ const remoteControl = {
     this.refresh();
   },
   setDriving(on) {
-    this.driving = on; this.keysOn = on; this.queue = [];
+    this.driving = on; this.keysOn = on; this.queue = []; this.lastMove = null; this.useFast = false;
     document.body.classList.toggle('driving', on);
     window.tela.setDriving(on);
     if (on && document.activeElement) document.activeElement.blur();
@@ -118,8 +143,19 @@ const remoteControl = {
     if (ev[0] !== 'm') this.flush();
   },
   flush() {
-    if (!this.driving || !this.queue.length) return;
-    send({ t: 'ctl-in', e: this.queue }); this.queue = [];
+    if (!this.driving) return;
+    if (!this.queue.length) { if (this.resend > 0) { this.resend--; this.sendMove(); } return; }
+    const only = this.queue.length === 1 && this.queue[0][0] === 'm' ? this.queue[0] : null;
+    if (only && this.useFast && this.fast.readyState === 'open') {
+      // when the mouse stops, the last position is repeated in case that packet was the one lost
+      this.lastMove = JSON.stringify([++this.seq, only[1], only[2]]); this.resend = 4;
+      this.sendMove();
+    } else { this.lastMove = null; send({ t: 'ctl-in', e: this.queue, n: ++this.seq }); }
+    this.queue = [];
+  },
+  sendMove() {
+    if (!this.lastMove || this.fast.readyState !== 'open') return;
+    try { this.fast.send(this.lastMove); } catch (_) {}
   },
 
   refresh() {
@@ -143,7 +179,7 @@ window.tela.onControlEnded(() => {
 setInterval(() => remoteControl.refresh(), 500);
 setInterval(() => remoteControl.flush(), 16);
 // proof of life: without it the friend's PC releases every key and button
-setInterval(() => { if (remoteControl.driving) send({ t: 'ctl-in', e: [] }); }, 500);
+setInterval(() => { if (remoteControl.driving) { send({ t: 'ctl-in', e: [] }); remoteControl.sendMove(); } }, 500);
 
 // position inside the picture, ignoring the black bars; null when on a bar
 function videoPoint(e, clamp) {

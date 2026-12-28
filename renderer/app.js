@@ -148,6 +148,7 @@ function attachConn(c, outgoing) {
 
 function markLinked(name) {
   accepted = true;
+  remoteControl.openFast(conn);
   const code = codeOf(conn);
   const known = loadRecent().find((r) => r.code === code);
   const label = (known && known.alias) || name || code;
