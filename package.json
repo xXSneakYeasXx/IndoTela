@@ -1,14 +1,15 @@
 {
   "name": "indotela",
   "productName": "IndoTela",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Compartilhamento de tela P2P em Full HD 60 fps entre dois PCs",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable && node scripts/latest-json.js"
+    "dist": "node scripts/patch-portable.js && electron-builder --win portable && node scripts/latest-json.js"
   },
   "dependencies": {
+    "koffi": "^3.5.1",
     "peerjs": "^1.5.5"
   },
   "devDependencies": {
@@ -18,11 +19,32 @@
   "build": {
     "appId": "local.indotela.app",
     "productName": "IndoTela",
-    "directories": { "output": "dist" },
+    "directories": {
+      "output": "dist"
+    },
     "electronDist": "node_modules/electron/dist",
     "electronVersion": "45.7.0",
-    "files": ["main.js", "preload.js", "updater.js", "turn-config.json", "renderer/**/*", "icones/icone-oficial.png", "node_modules/peerjs/dist/peerjs.min.js", "package.json"],
-    "win": { "target": "portable", "icon": "icones/icone-oficial.png" },
-    "portable": { "artifactName": "IndoTela-portable.exe" }
+    "files": [
+      "main.js",
+      "preload.js",
+      "updater.js",
+      "control.js",
+      "control-input.js",
+      "turn-config.json",
+      "renderer/**/*",
+      "icones/icone-oficial.png",
+      "node_modules/peerjs/dist/peerjs.min.js",
+      "node_modules/koffi/{package.json,LICENSE.txt,*.js,*.cjs,lib/**/*}",
+      "node_modules/@koromix/koffi-win32-x64/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": "icones/icone-oficial.png"
+    },
+    "portable": {
+      "artifactName": "IndoTela-portable.exe",
+      "unpackDirName": "IndoTela"
+    }
   }
 }

@@ -133,3 +133,12 @@ body.fullscreen .pip:not(.big) { display: none; }
 /* Hide my own preview */
 body.pip-hidden .pip { display: none; }
 .pip-hide { position: absolute; top: 6px; right: 6px; z-index: 1; padding: 2px 8px; font-size: 13px; background: rgba(0,0,0,.65); }
+
+/* Remote control */
+#ctlStop { display: none; }
+body.driving #remoteVideo { cursor: crosshair; }
+body.driving .pip { display: none; }
+body.driving:not(.fullscreen) .remote-controls { display: none; } /* the toolbar has the stop button; keep the friend's corners free */
+body.driving.fullscreen .remote-controls { right: auto; left: 50%; transform: translateX(-50%); top: 0; opacity: .85; }
+body.driving.fullscreen #ctlStop { display: inline-block; }
+body.driving.fullscreen #muteBtn, body.driving.fullscreen #volume { display: none; }

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'" />
+  <title>IndoTela controle</title>
+  <style>
+    body { margin: 0; height: 100vh; display: flex; align-items: center; gap: 12px; padding: 0 12px; box-sizing: border-box;
+      background: #c9384a; color: #fff; font: 600 14px "Segoe UI", sans-serif; user-select: none; overflow: hidden; }
+    #text { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    button { font: inherit; color: #c9384a; background: #fff; border: 0; border-radius: 7px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <span id="text"></span>
+  <button id="stop">Parar</button>
+  <script src="control-banner.js"></script>
+</body>
+</html>

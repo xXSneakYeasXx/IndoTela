@@ -34,6 +34,7 @@
     <button id="shareBtn" class="primary">Compartilhar minha tela</button>
     <button id="stopBtn" class="danger hidden">Parar de compartilhar</button>
     <button id="pipBtn" class="ghost hidden" title="Miniatura da sua tela no canto. O amigo continua vendo normalmente.">Ocultar minha tela</button>
+    <button id="ctlBtn" class="ghost hidden" title="Usar o seu mouse e teclado no PC do amigo. Ele precisa permitir.">Pedir controle</button>
 
     <label>Modo
       <select id="mode">
@@ -78,6 +79,7 @@
       </div>
       <div id="remoteStats" class="stats hidden"></div>
       <div class="remote-controls">
+        <button id="ctlStop" class="danger small">Parar de controlar</button>
         <button id="muteBtn" class="ghost small" title="Som da tela do amigo">🔊</button>
         <input id="volume" type="range" min="0" max="1" step="0.05" value="1" />
         <button id="fsBtn" class="ghost small" title="Tela cheia (duplo clique / Esc)">⛶</button>
@@ -116,6 +118,17 @@
     </div>
   </div>
 
+  <div id="ctlRequest" class="modal hidden">
+    <div class="modal-box request-box">
+      <h3 id="ctlTitle">Pedido de controle</h3>
+      <p>quer usar o mouse e o teclado do <b>seu PC</b>.<br />Isso libera tudo no PC. Permita só para quem você confia.</p>
+      <div class="request-actions">
+        <button id="ctlReject" class="ghost">Recusar</button>
+        <button id="ctlAccept" class="danger">Permitir controle</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
 
   <div id="updateBar" class="update-bar hidden">
@@ -126,5 +139,6 @@
 
   <script src="../node_modules/peerjs/dist/peerjs.min.js"></script>
   <script src="app.js"></script>
+  <script src="control.js"></script>
 </body>
 </html>

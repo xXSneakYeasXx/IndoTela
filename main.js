@@ -1,6 +1,7 @@
 const { app, BrowserWindow, desktopCapturer, session, ipcMain } = require('electron');
 const path = require('path');
 const updater = require('./updater');
+const control = require('./control');
 
 // Started by an update to replace the old .exe: no window, see updater.js
 const swapping = updater.handleSwapMode();
@@ -55,6 +56,7 @@ function createWindow() {
   });
 
   updater.init(win);
+  control.init(win, (id) => sourceCache.get(id));
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   // warm up the capture backend so the first "Compartilhar" opens faster
   desktopCapturer.getSources({ types: ['screen'], thumbnailSize: NO_THUMB }).catch(() => {});

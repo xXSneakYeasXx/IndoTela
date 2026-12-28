@@ -242,6 +242,7 @@ ui.recentPanel.onclick = (e) => e.stopPropagation();
 document.addEventListener('click', () => ui.recentPanel.classList.add('hidden'));
 
 function onFriendGone() {
+  remoteControl.endAll();
   conn = null; accepted = false;
   hideRequest();
   closeOut(); closeIn();
@@ -277,7 +278,8 @@ async function onSignal(m) {
       if (pc && pc.remoteDescription) await pc.addIceCandidate(m.c); else q.push(m.c);
       return;
     }
-    if (m.t === 'stop') { closeIn(); return; }
+    if (m.t === 'stop') { closeIn(); remoteControl.onFriendStopped(); return; }
+    if (m.t.startsWith('ctl-')) return await remoteControl.onSignal(m);
   } catch (e) { console.error('signal error', m.t, e); }
 }
 
@@ -464,6 +466,7 @@ async function openPicker() {
 
 async function startCapture(sourceId, silent = false) {
   saveSettings();
+  if (sourceId !== currentSourceId) remoteControl.stopHosting(); // allowed for the other screen only
   stopCapture(false);
   const h = parseInt(settings.resolution, 10);
   const w = Math.round(h * 16 / 9);
@@ -494,6 +497,7 @@ async function startCapture(sourceId, silent = false) {
 }
 
 function stopCapture(notify) {
+  if (notify) remoteControl.stopHosting();
   if (localStream) localStream.getTracks().forEach((t) => t.stop());
   localStream = null;
   if (notify) currentSourceId = null;
@@ -587,7 +591,7 @@ async function toggleFs() {
   document.body.classList.toggle('fullscreen', fs);
 }
 ui.fsBtn.onclick = toggleFs;
-ui.remoteVideo.ondblclick = toggleFs;
+ui.remoteVideo.ondblclick = () => { if (!remoteControl.driving) toggleFs(); };
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('fullscreen')) toggleFs(); });
 ui.localWrap.onclick = () => ui.localWrap.classList.toggle('big');
 // hides only my own preview; the capture and what the friend receives are untouched

@@ -10,6 +10,18 @@ Aplicativo portátil para Windows (um `.exe` só, sem instalar).
 3. Cada um clica em **Compartilhar minha tela** e escolhe a tela ou a janela.
 4. Dois cliques no vídeo do amigo abrem a tela cheia. Esc sai.
 
+## Controle remoto
+
+Com a tela do amigo aberta, clique em **Pedir controle**. Ele precisa clicar em **Permitir controle** toda vez.
+
+- Só funciona se ele estiver compartilhando a tela inteira.
+- Quem é controlado vê uma faixa vermelha e pode cortar pelo botão **Parar** ou com `Ctrl+Alt+F12`.
+- Não funciona em programas abertos como administrador nem na tela de permissão do Windows. Não use em jogos com anti-cheat.
+
+## Firewall do Windows
+
+O app se abre sempre da mesma pasta (`%TEMP%\IndoTela-<nome do .exe>-app`), então o firewall pergunta uma vez só. Se você mudar o nome do `.exe`, ele pergunta de novo. Quem faz isso é o `scripts/patch-portable.js`, que roda no `npm run dist`.
+
 ## Como funciona
 - **Electron + WebRTC**, com o vídeo indo direto de um PC para o outro (P2P).
 - O servidor gratuito do **PeerJS** é usado só para os dois se acharem pelo código.
