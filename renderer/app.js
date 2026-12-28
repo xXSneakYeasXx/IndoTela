@@ -138,7 +138,7 @@ function attachConn(c, outgoing) {
   setStatus(outgoing ? 'Chamando o amigo…' : 'Pedido de conexão…', 'wait');
   c.on('open', () => {
     if (!outgoing) return;
-    c.send({ t: 'hello', name: myName });
+    c.send({ t: 'hello', name: myName, auth: 1 });
     setStatus('Aguardando seu amigo permitir…', 'wait');
   });
   c.on('data', onSignal);
@@ -147,7 +147,7 @@ function attachConn(c, outgoing) {
 }
 
 function markLinked(name) {
-  accepted = true;
+  accepted = true; access.closeAsk();
   remoteControl.openFast(conn);
   const code = codeOf(conn);
   const known = loadRecent().find((r) => r.code === code);
@@ -255,6 +255,7 @@ document.addEventListener('click', () => ui.recentPanel.classList.add('hidden'))
 
 function onFriendGone() {
   remoteControl.endAll();
+  access.left();
   conn = null; accepted = false;
   hideRequest();
   closeOut(); closeIn();
@@ -262,6 +263,7 @@ function onFriendGone() {
   setStatus('Amigo desconectou', 'off');
 }
 function resetConnectUi() {
+  access.closeAsk();
   ui.connectBtn.classList.remove('hidden'); ui.connectBtn.disabled = false;
   ui.disconnectBtn.classList.add('hidden'); ui.friendCode.disabled = false;
 }
@@ -272,7 +274,8 @@ async function onSignal(m) {
   try {
     if (m.t === 'ping') { if (ui.status.className.includes('wait') && linked()) syncStatus(); return; }
     if (m.t === 'busy') { toast('Seu amigo já está conectado com outra pessoa.'); conn.close(); return; }
-    if (m.t === 'hello' && !accepted) { conn._friendName = String(m.name || '').slice(0, 40); showRequest(conn._friendName); return; }
+    if (m.t === 'hello' && !accepted) { conn._friendName = String(m.name || '').slice(0, 40); if (!(m.auth && await access.offer(conn))) showRequest(conn._friendName); return; }
+    if (m.t.startsWith('auth')) return await access.onSignal(m);
     if (m.t === 'accept' && !accepted) { markLinked(String(m.name || '').slice(0, 40)); return; }
     if (m.t === 'reject') { toast('Seu amigo recusou a conexão.'); const c = conn; conn = null; c.close(); resetConnectUi(); setStatus('Pedido recusado', 'err'); return; }
     if (!accepted) return; // nothing else is allowed before the friend says yes
@@ -575,7 +578,7 @@ ui.connectBtn.onclick = () => {
   setTimeout(() => { if (conn === c && !accepted) { c.close(); conn = null; resetConnectUi(); setStatus('Seu amigo não respondeu o pedido', 'err'); } }, 75000);
 };
 ui.friendCode.addEventListener('keydown', (e) => { if (e.key === 'Enter') ui.connectBtn.click(); });
-ui.disconnectBtn.onclick = () => { const c = conn; onFriendGone(); if (c) c.close(); setStatus('Pronto: aguardando amigo', 'off'); };
+ui.disconnectBtn.onclick = () => { const c = conn; if (c && c._trusted) window.tela.access('pause'); onFriendGone(); if (c) c.close(); setStatus('Pronto: aguardando amigo', 'off'); };
 ui.shareBtn.onclick = openPicker;
 ui.stopBtn.onclick = () => stopCapture(true);
 ui.pickerClose.onclick = () => { pickerRun++; ui.picker.classList.add('hidden'); };
@@ -638,7 +641,7 @@ window.tela.onUpdate((s) => {
   } else if (s.state === 'restarting') {
     upd.text.textContent = `Atualização v${s.version} pronta. Reiniciando…`;
   } else if (s.state === 'ready') {
-    upd.text.textContent = `Atualização v${s.version} pronta. Instala quando você fechar o app.`;
+    upd.text.textContent = s.ask ? `Atualização v${s.version} pronta. O Windows vai pedir autorização.` : `Atualização v${s.version} pronta. Instala quando você fechar o app.`;
   }
 });
 upd.btn.onclick = () => window.tela.applyUpdate();

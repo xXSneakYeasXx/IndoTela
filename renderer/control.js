@@ -45,6 +45,9 @@ const remoteControl = {
       if (this.hosting || this.requested) return;
       if (this.driving) return send({ t: 'ctl-no', why: 'Seu amigo já está controlando um PC. Um de cada vez.' });
       this.requested = true;
+      // a trusted friend who proved the password: main.js answers yes for the owner
+      if (conn._trusted && await window.tela.access('control', codeOf(conn))) return;
+      if (!this.requested) return;
       ctlUi.title.textContent = friendLabel;
       window.tela.promptOpen('control', friendLabel).then((where) => {
         if (where === 'window' && this.requested) ctlUi.box.classList.remove('hidden');
@@ -92,10 +95,12 @@ const remoteControl = {
     this.hosting = true; this.seen = 0;
     send({ t: 'ctl-yes', fast: !!this.fast });
   },
+  // cutting the control also suspends the trusted entry for a while, or the friend could just start again
+  suspendTrust() { if (conn && conn._trusted) { conn._trusted = false; window.tela.access('pause'); } },
   stopHosting() {
     if (this.requested) { this.closeRequest(); send({ t: 'ctl-no' }); }
     if (!this.hosting) return;
-    this.hosting = false;
+    this.hosting = false; this.suspendTrust();
     window.tela.controlStop();
     send({ t: 'ctl-end' });
     this.endAutoShare();
@@ -171,7 +176,7 @@ ctlUi.accept.onclick = () => remoteControl.answer(true);
 ctlUi.reject.onclick = () => remoteControl.answer(false);
 window.tela.onControlEnded(() => {
   if (!remoteControl.hosting) return;
-  remoteControl.hosting = false;
+  remoteControl.hosting = false; remoteControl.suspendTrust();
   send({ t: 'ctl-end' });
   remoteControl.endAutoShare();
   toast('Controle encerrado. Seu amigo não mexe mais no seu PC.', 5000);

@@ -5,7 +5,7 @@ Compartilhamento de tela entre dois PCs em **Full HD a 60 fps**, nos dois sentid
 Aplicativo portátil para Windows (um `.exe` só, sem instalar).
 
 ## Como usar
-1. Os dois abrem o `IndoTela-portable.exe`.
+1. Os dois abrem o IndoTela: o portátil (`IndoTela-portable.exe`) ou o instalado (`IndoTela-instalador.exe`).
 2. Cada um recebe um código de 6 letras. Um digita o código do outro e clica em **Conectar**.
 3. Cada um clica em **Compartilhar minha tela** e escolhe a tela ou a janela.
 4. Dois cliques no vídeo do amigo abrem a tela cheia. Esc sai.
@@ -26,6 +26,22 @@ Fechar ou minimizar deixa o app perto do relógio, pronto para receber pedidos. 
 - **Continuar em segundo plano**: ligado por padrão.
 - **Permitir silencioso**: os pedidos aparecem só numa janelinha com Permitir e Recusar, sem abrir o app. Durante o controle fica um aviso pequeno na tela.
 
+## Acesso sem permissão (opcional)
+
+Para entrar num PC sem ninguém clicar em Permitir. Vem desligado.
+
+1. No PC que vai ser acessado, abra o ⚙, ligue **Acesso sem permissão**, crie uma senha e marque quem pode entrar.
+2. Quem vai acessar clica em Conectar, digita a senha (dá para lembrar) e clica em Pedir controle.
+
+- Precisa das duas coisas: estar na lista **e** saber a senha. A senha não passa pela internet, só uma prova de que a pessoa a conhece, ligada àquela conexão.
+- 5 senhas erradas bloqueiam a entrada com senha por 15 minutos.
+- O aviso de controle continua aparecendo. Cortar o controle suspende a entrada sem permissão por 10 minutos.
+- O PC precisa estar ligado, sem suspender e sem a tela bloqueada, com o IndoTela aberto.
+
+## Janelas de administrador (opcional)
+
+O Windows ignora cliques de programas comuns em janelas de administrador. Na versão **instalada**, a opção **Mexer em janelas de administrador** faz o IndoTela abrir como administrador, por uma tarefa agendada criada com uma autorização só. No portátil ela não existe, porque qualquer programa poderia trocar o `.exe`. A tela de login e a tela escura do "Deseja permitir?" continuam fora do alcance.
+
 ## Firewall do Windows
 
 O app se abre sempre da mesma pasta (`%TEMP%\IndoTela-<nome do .exe>-app`), então o firewall pergunta uma vez só. Se você mudar o nome do `.exe`, ele pergunta de novo. Quem faz isso é o `scripts/patch-portable.js`, que roda no `npm run dist`.
@@ -43,7 +59,7 @@ O app se abre sempre da mesma pasta (`%TEMP%\IndoTela-<nome do .exe>-app`), ent�
 ```
 npm install
 npm start          # roda o app
-npm run dist       # gera dist/IndoTela-portable.exe e dist/latest.json (publique os dois juntos)
+npm run dist       # gera dist/IndoTela-portable.exe, dist/IndoTela-instalador.exe e dist/latest.json (publique os três juntos)
 ```
 
 ## Ícones

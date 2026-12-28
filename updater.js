@@ -4,14 +4,20 @@
 // the current one and check its SHA-256. Then the downloaded .exe is started in "swap mode": it waits for
 // this app to close, copies itself over the old .exe and starts it. No scripts are involved (antivirus
 // programs tend to block hidden PowerShell), and Windows does not let a running .exe be renamed.
+//
+// The installed copy downloads the installer instead and runs it silently. With administrator mode on, the
+// file goes to a folder only administrators can write to, so no other program can swap it before it runs.
+// Without it, Windows has to ask the user, so the update waits for a click.
 const { app, net, ipcMain } = require('electron');
 const { spawn } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const admin = require('./admin');
 
 const REPO = 'xXSneakYeasXx/IndoTela';
 const ASSET = 'IndoTela-portable.exe';
+const SETUP_ASSET = 'IndoTela-instalador.exe';
 const UPDATE_PREFIX = '.IndoTela-update-';
 const SWAP_ARG = '--indotela-swap=';
 
@@ -34,10 +40,13 @@ function newer(a, b) {
   return false;
 }
 
+const setupDir = () => (admin.isElevated() ? path.join(path.dirname(path.dirname(admin.HOME_EXE)), 'IndoTela-atualizacao') : path.join(app.getPath('userData'), 'atualizacao'));
+
 async function check(periodic) {
   if (ready || downloadingFile) return;
   const exe = process.env.PORTABLE_EXECUTABLE_FILE; // set only when running from the portable .exe
-  if (!app.isPackaged || !exe) return;
+  const setup = admin.installed();
+  if (!app.isPackaged || (!exe && !setup)) return;
 
   // latest.json is a release asset (made by scripts/latest-json.js). Release download links have no
   // rate limit, unlike the GitHub API (60 requests/hour per IP without login).
@@ -48,19 +57,22 @@ async function check(periodic) {
   const info = await res.json();
   const version = String(info.version || '');
   if (!/^\d+\.\d+\.\d+$/.test(version) || !newer(version, app.getVersion())) return;
-  const sha256 = String(info.sha256 || '').toLowerCase();
+  const part = setup ? info.installer : info;
+  if (!part) return;
+  const sha256 = String(part.sha256 || '').toLowerCase();
   if (!/^[0-9a-f]{64}$/.test(sha256)) throw new Error('latest.json sem a verificação SHA-256');
 
-  const target = path.join(path.dirname(exe), `${UPDATE_PREFIX}${version}.exe`);
+  if (setup) fs.mkdirSync(setupDir(), { recursive: true });
+  const target = setup ? path.join(setupDir(), SETUP_ASSET) : path.join(path.dirname(exe), `${UPDATE_PREFIX}${version}.exe`);
   send({ state: 'downloading', version, pct: 0 });
   downloadingFile = target;
-  await download(`https://github.com/${REPO}/releases/download/v${version}/${ASSET}`, target, info.size,
+  await download(`https://github.com/${REPO}/releases/download/v${version}/${setup ? SETUP_ASSET : ASSET}`, target, part.size,
     sha256, (pct) => send({ state: 'downloading', version, pct }));
 
-  ready = { version, file: target, exe };
+  ready = { version, file: target, exe, setup, ask: setup && !admin.isElevated() };
   downloadingFile = null;
   // hours after the start, never restart in front of the user
-  if (busy || (periodic && !isHidden())) send({ state: 'ready', version });
+  if (busy || ready.ask || (periodic && !isHidden())) send({ state: 'ready', version, ask: ready.ask });
   else {
     send({ state: 'restarting', version });
     setTimeout(() => apply(true), 2500);
@@ -99,13 +111,23 @@ async function download(url, file, size, sha256, onPct) {
 
 // Start the downloaded .exe in swap mode; it replaces this .exe once this app has closed.
 function apply(relaunch) {
-  if (!ready || applying) return;
+  if (!ready || applying || (ready.ask && !relaunch)) return;
   applying = true;
+  if (ready.setup) return applySetup(relaunch);
   const args = [SWAP_ARG + ready.exe];
   if (!relaunch) args.push('--indotela-no-start');
   else if (isHidden()) args.push('--hidden'); // stay in the background after the update
   const child = spawn(ready.file, args, { detached: true, stdio: 'ignore' });
   child.unref();
+  if (relaunch) app.quit();
+}
+
+async function applySetup(relaunch) {
+  const args = ['--updated', '/S', ...(relaunch ? ['--force-run'] : [])];
+  if (relaunch) admin.leaveNote(isHidden());
+  if (ready.ask) {
+    if (await admin.runElevated(ready.file, args, false) !== 0) { applying = false; admin.takeNote(); return; } // not authorized
+  } else spawn(ready.file, args, { detached: true, stdio: 'ignore' }).unref();
   if (relaunch) app.quit();
 }
 
@@ -133,6 +155,7 @@ function handleSwapMode() {
 }
 
 function cleanupOldDownloads() {
+  if (admin.installed() && !downloadingFile && !ready) { try { fs.rmSync(setupDir(), { recursive: true, force: true }); } catch (_) {} return; }
   const exe = process.env.PORTABLE_EXECUTABLE_FILE;
   if (!exe) return;
   try {
@@ -164,8 +187,8 @@ function init(mainWindow, options) {
     run(false);
     // the app may stay open for days in the background
     setInterval(() => run(true), 60 * 60 * 1000);
-    setInterval(() => { if (ready && !busy && isHidden()) apply(true); }, 60 * 1000);
+    setInterval(() => { if (ready && !ready.ask && !busy && isHidden()) apply(true); }, 60 * 1000);
   });
 }
 
-module.exports = { init, handleSwapMode };
+module.exports = { init, handleSwapMode, isBusy: () => busy };

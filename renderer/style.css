@@ -149,3 +149,15 @@ body.driving.fullscreen #muteBtn, body.driving.fullscreen #volume { display: non
 .opt { display: flex; gap: 12px; align-items: flex-start; padding: 14px 0 2px; cursor: pointer; }
 .opt input { margin-top: 3px; }
 .opt small { display: block; color: #8a93a6; margin-top: 3px; line-height: 1.4; }
+
+/* Access with a password */
+.settings-box { max-height: 88vh; overflow-y: auto; }
+.opt-panel { margin: 10px 0 0 26px; padding: 12px; background: #1a1e26; border-radius: 10px; font-size: 13px; }
+.opt-panel p { margin: 0 0 10px; color: #8a93a6; }
+.opt-row { display: flex; gap: 8px; margin-bottom: 12px; }
+.opt-panel input[type=password], #authPass { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid #2c3240; background: #0f1115; color: inherit; font: inherit; }
+#authPass { width: 100%; box-sizing: border-box; margin-bottom: 10px; }
+#accessFriends label { display: flex; gap: 8px; align-items: center; padding: 6px 0; cursor: pointer; }
+#accessFriends small, #accessLog { color: #8a93a6; }
+#accessLog { margin-top: 8px; white-space: pre-line; }
+#authForm .check { display: inline-block; margin-bottom: 16px; cursor: pointer; }

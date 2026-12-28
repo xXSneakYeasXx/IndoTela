@@ -128,6 +128,18 @@
         <span><b>Continuar em segundo plano</b><small>Fechar ou minimizar deixa o app perto do relógio. Para sair de vez, use o botão direito no ícone.</small></span></label>
       <label class="opt"><input type="checkbox" id="cfgSilent" />
         <span><b>Permitir silencioso</b><small>Quando chega um pedido, aparece só uma janelinha com Permitir e Recusar. O IndoTela fica escondido, e durante o controle fica só um aviso pequeno na tela.</small></span></label>
+      <label class="opt"><input type="checkbox" id="cfgAccess" />
+        <span><b>Acesso sem permissão</b><small>Amigos marcados como confiáveis entram neste PC com uma senha, sem ninguém clicar em Permitir. Quem entra pode ver a tela e mexer em tudo. O aviso de controle continua aparecendo.</small></span></label>
+      <div id="accessPanel" class="opt-panel hidden">
+        <p id="accessState"></p>
+        <div class="opt-row"><input id="accessPass" type="password" autocomplete="new-password" placeholder="Nova senha de acesso" maxlength="128" /><button id="accessPassSave" class="primary small">Salvar senha</button></div>
+        <b>Quem pode entrar</b>
+        <div id="accessFriends"></div>
+        <div id="accessLog"></div>
+      </div>
+      <label class="opt"><input type="checkbox" id="cfgAdmin" />
+        <span><b>Mexer em janelas de administrador</b><small id="adminText"></small></span></label>
+      <button id="adminDownload" class="ghost small hidden">Baixar o instalador</button>
     </div>
   </div>
 
@@ -142,6 +154,19 @@
     </div>
   </div>
 
+  <div id="authAsk" class="modal hidden">
+    <form class="modal-box request-box" id="authForm">
+      <h3>Senha de acesso</h3>
+      <p id="authText"></p>
+      <input id="authPass" type="password" autocomplete="off" maxlength="128" placeholder="Senha" />
+      <label class="check"><input id="authRemember" type="checkbox" /> Lembrar neste PC</label>
+      <div class="request-actions">
+        <button type="button" id="authSkip" class="ghost">Pedir permissão</button>
+        <button type="submit" id="authGo" class="primary">Entrar</button>
+      </div>
+    </form>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
 
   <div id="updateBar" class="update-bar hidden">
@@ -152,6 +177,7 @@
 
   <script src="../node_modules/peerjs/dist/peerjs.min.js"></script>
   <script src="app.js"></script>
+  <script src="access.js"></script>
   <script src="control.js"></script>
   <script src="settings.js"></script>
 </body>

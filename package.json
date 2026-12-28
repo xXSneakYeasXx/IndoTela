@@ -1,12 +1,12 @@
 {
   "name": "indotela",
   "productName": "IndoTela",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "description": "Compartilhamento de tela P2P em Full HD 60 fps entre dois PCs",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "node scripts/patch-portable.js && electron-builder --win portable && node scripts/latest-json.js"
+    "dist": "node scripts/patch-portable.js && electron-builder --win portable nsis && node scripts/latest-json.js"
   },
   "dependencies": {
     "koffi": "^3.5.1",
@@ -29,6 +29,8 @@
       "preload.js",
       "updater.js",
       "background.js",
+      "access.js",
+      "admin.js",
       "control.js",
       "control-input.js",
       "turn-config.json",
@@ -46,6 +48,22 @@
     "portable": {
       "artifactName": "IndoTela-portable.exe",
       "unpackDirName": "IndoTela"
+    },
+    "nsis": {
+      "artifactName": "IndoTela-instalador.exe",
+      "oneClick": true,
+      "perMachine": true,
+      "include": "scripts/installer.nsh",
+      "differentialPackage": false,
+      "deleteAppDataOnUninstall": false,
+      "shortcutName": "IndoTela"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
     }
   }
 }

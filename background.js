@@ -1,10 +1,12 @@
 // Settings kept by the main process, the tray icon, start with Windows and the small request window.
 const { app, BrowserWindow, Menu, Tray, ipcMain, nativeImage, screen, shell } = require('electron');
+const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const admin = require('./admin');
 
 const HIDDEN_ARG = '--hidden'; // started by Windows, or restarted by an update while in the background
-const cfg = { startWithWindows: false, background: true, silentAllow: false, trayHintShown: false };
+const cfg = { startWithWindows: false, background: true, silentAllow: false, adminMode: false, trayHintShown: false };
 const cfgFile = () => path.join(app.getPath('userData'), 'config.json');
 
 let win = null;
@@ -27,12 +29,16 @@ function save() {
 }
 
 // The portable .exe is what Windows must start, not the unpacked copy in %TEMP%. Written again on every
-// start, so it stays right if the file is moved and opened from the new place.
-const loginExe = () => (app.isPackaged && process.env.PORTABLE_EXECUTABLE_FILE) || null;
+// start, so it stays right if the file is moved and opened from the new place. The installed copy wins.
+const loginExe = () => {
+  if (!app.isPackaged) return null;
+  if (admin.installed() || (process.env.PORTABLE_EXECUTABLE_FILE && fs.existsSync(admin.HOME_EXE))) return admin.HOME_EXE;
+  return process.env.PORTABLE_EXECUTABLE_FILE || null;
+};
 function applyLoginItem(force) {
   const exe = loginExe();
   if (!exe || (!cfg.startWithWindows && !force)) return;
-  app.setLoginItemSettings({ openAtLogin: cfg.startWithWindows, name: 'IndoTela', path: `"${exe}"`, args: [HIDDEN_ARG] });
+  app.setLoginItemSettings({ openAtLogin: cfg.startWithWindows, name: 'IndoTela' + (admin.profile ? '-' + admin.profile : ''), path: `"${exe}"`, args: [HIDDEN_ARG] });
 }
 
 function showWindow() {
@@ -92,7 +98,10 @@ function openPrompt(kind, name) {
   return 'popup';
 }
 
-function init(mainWindow, { hidden, stopControl }) {
+function notify(title, content) { if (tray && !tray.isDestroyed()) tray.displayBalloon({ title, content }); }
+function quit() { quitting = true; app.quit(); }
+
+function init(mainWindow, { hidden, stopControl, isBusy }) {
   win = mainWindow;
   applyLoginItem();
 
@@ -104,7 +113,7 @@ function init(mainWindow, { hidden, stopControl }) {
     { label: 'Configurações', click: () => { showWindow(); win.webContents.send('open-settings'); } },
     { label: 'Parar controle remoto', click: () => stopControl() },
     { type: 'separator' },
-    { label: 'Sair', click: () => { quitting = true; app.quit(); } },
+    { label: 'Sair', click: quit },
   ]));
   tray.on('click', showWindow);
 
@@ -116,7 +125,15 @@ function init(mainWindow, { hidden, stopControl }) {
   win.on('session-end', () => { quitting = true; });
   win.on('closed', () => { for (const k of [...prompts.keys()]) closePrompt(k); app.quit(); });
   app.on('before-quit', () => { quitting = true; });
-  app.on('second-instance', (_e, argv) => { if (!argv.includes(HIDDEN_ARG)) showWindow(); });
+  app.on('second-instance', (_e, argv, _dir, other) => {
+    // the installed copy was opened while the portable one is running: give it the place
+    if (other && other.installed && !admin.installed() && !isBusy() && fs.existsSync(admin.HOME_EXE)) {
+      app.releaseSingleInstanceLock();
+      spawn(admin.HOME_EXE, argv.includes(HIDDEN_ARG) ? [HIDDEN_ARG] : [], { detached: true, stdio: 'ignore' }).unref();
+      return quit();
+    }
+    if (!argv.includes(HIDDEN_ARG)) showWindow();
+  });
 
   const fromApp = (e) => alive() && e.sender === win.webContents;
   const publicCfg = () => ({ ...cfg, canStartWithWindows: !!loginExe() });
@@ -135,4 +152,7 @@ function init(mainWindow, { hidden, stopControl }) {
   });
 }
 
-module.exports = { HIDDEN_ARG, load, init, isHidden, stepAside, stepBack, isSilent: () => cfg.silentAllow };
+module.exports = {
+  HIDDEN_ARG, load, init, quit, notify, get: (k) => cfg[k], set: (k, v) => { cfg[k] = v; save(); },
+  isHidden, stepAside, stepBack, isSilent: () => cfg.silentAllow,
+};

@@ -15,6 +15,12 @@ contextBridge.exposeInMainWorld('tela', {
   promptOpen: (kind, name) => ipcRenderer.invoke('prompt-open', kind, name),
   promptClose: (kind) => ipcRenderer.send('prompt-close', kind),
   promptAnswer: (ok) => ipcRenderer.send('prompt-answer', !!ok),
+  // access with a password, see access.js
+  access: (what, ...args) => ipcRenderer.invoke('access-' + what, ...args),
+  // administrator mode, see admin.js
+  adminGet: () => ipcRenderer.invoke('admin-get'),
+  adminSet: (on) => ipcRenderer.invoke('admin-set', !!on),
+  openDownloads: () => ipcRenderer.invoke('open-downloads'),
   // remote control
   controlStart: (sourceId, name) => ipcRenderer.invoke('control-start', sourceId, name),
   controlInput: (events) => ipcRenderer.send('control-input', events),

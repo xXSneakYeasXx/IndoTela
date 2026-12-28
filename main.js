@@ -3,6 +3,8 @@ const path = require('path');
 const updater = require('./updater');
 const control = require('./control');
 const background = require('./background');
+const access = require('./access');
+const admin = require('./admin');
 
 // Started by an update to replace the old .exe: no window, see updater.js
 const swapping = updater.handleSwapMode();
@@ -13,18 +15,21 @@ app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 
 // Separate profile when TELA_PROFILE is set (lets two copies run on one PC for testing)
-if (process.env.TELA_PROFILE) app.setPath('userData', path.join(app.getPath('temp'), 'indotela-' + process.env.TELA_PROFILE));
+if (/^\w+$/.test(admin.profile)) app.setPath('userData', path.join(app.getPath('temp'), 'indotela-' + admin.profile));
+
+// Setting up administrator mode, or handing over to the task that opens the app with full rights
+background.load();
+const handedOver = !swapping && admin.early({ adminMode: background.get('adminMode'), hiddenArg: background.HIDDEN_ARG });
 
 // One copy at a time: opening the .exe again just shows the one already running in the background
-const primary = swapping || app.requestSingleInstanceLock();
+const primary = !handedOver && (swapping || app.requestSingleInstanceLock({ installed: admin.installed() }));
 if (!primary) app.quit();
-const startHidden = process.argv.includes(background.HIDDEN_ARG);
+const startHidden = process.argv.includes(background.HIDDEN_ARG) || (primary && !swapping && admin.takeNote());
 
 let win;
 let pendingSource = null; // { id, audio }
 
 function createWindow() {
-  background.load();
   win = new BrowserWindow({
     width: 1400,
     height: 860,
@@ -65,7 +70,9 @@ function createWindow() {
 
   updater.init(win, { isHidden: background.isHidden });
   control.init(win, (id) => sourceCache.get(id), background);
-  background.init(win, { hidden: startHidden, stopControl: control.stopFromHere });
+  background.init(win, { hidden: startHidden, stopControl: control.stopFromHere, isBusy: updater.isBusy });
+  admin.init(win, { background });
+  access.init(win, { onEnter: (name) => background.notify('Entrada com senha', `${name} entrou neste PC pelo IndoTela com a senha de acesso.`) });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   // warm up the capture backend so the first "Compartilhar" opens faster
   desktopCapturer.getSources({ types: ['screen'], thumbnailSize: NO_THUMB }).catch(() => {});

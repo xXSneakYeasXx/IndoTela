@@ -5,12 +5,12 @@ const fs = require('fs');
 const path = require('path');
 
 const pkg = require('../package.json');
-const exe = path.join(__dirname, '..', 'dist', pkg.build.portable.artifactName);
-const data = fs.readFileSync(exe);
-const info = {
-  version: pkg.version,
-  sha256: crypto.createHash('sha256').update(data).digest('hex'),
-  size: data.length,
+const dist = path.join(__dirname, '..', 'dist');
+const describe = (name) => {
+  const data = fs.readFileSync(path.join(dist, name));
+  return { sha256: crypto.createHash('sha256').update(data).digest('hex'), size: data.length };
 };
-fs.writeFileSync(path.join(path.dirname(exe), 'latest.json'), JSON.stringify(info, null, 2) + '\n');
+// top level = portable .exe (what versions up to 1.6 read)
+const info = { version: pkg.version, ...describe(pkg.build.portable.artifactName), installer: describe(pkg.build.nsis.artifactName) };
+fs.writeFileSync(path.join(dist, 'latest.json'), JSON.stringify(info, null, 2) + '\n');
 console.log('latest.json:', info);
