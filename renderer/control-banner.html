@@ -6,9 +6,11 @@
   <title>IndoTela controle</title>
   <style>
     body { margin: 0; height: 100vh; display: flex; align-items: center; gap: 12px; padding: 0 12px; box-sizing: border-box;
-      background: #c9384a; color: #fff; font: 600 14px "Segoe UI", sans-serif; user-select: none; overflow: hidden; }
+      background: #c9384a; color: #fff; font: 600 14px "Segoe UI", sans-serif; user-select: none; overflow: hidden; -webkit-app-region: drag; }
     #text { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    button { font: inherit; color: #c9384a; background: #fff; border: 0; border-radius: 7px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+    body.small { font-size: 12px; gap: 8px; padding: 0 6px 0 10px; }
+    body.small button { padding: 2px 9px; border-radius: 5px; }
+    button { font: inherit; color: #c9384a; background: #fff; border: 0; border-radius: 7px; padding: 6px 12px; cursor: pointer; white-space: nowrap; -webkit-app-region: no-drag; }
   </style>
 </head>
 <body>

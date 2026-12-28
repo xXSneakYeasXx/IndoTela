@@ -20,6 +20,7 @@ let busy = false;          // connected to a friend or sharing: don't restart on
 let ready = null;          // { version, file } once downloaded and verified
 let applying = false;
 let downloadingFile = null;
+let isHidden = () => false; // in the background, near the clock
 
 function send(status) {
   if (win && !win.isDestroyed()) win.webContents.send('update-status', status);
@@ -33,7 +34,8 @@ function newer(a, b) {
   return false;
 }
 
-async function check() {
+async function check(periodic) {
+  if (ready || downloadingFile) return;
   const exe = process.env.PORTABLE_EXECUTABLE_FILE; // set only when running from the portable .exe
   if (!app.isPackaged || !exe) return;
 
@@ -56,7 +58,9 @@ async function check() {
     sha256, (pct) => send({ state: 'downloading', version, pct }));
 
   ready = { version, file: target, exe };
-  if (busy) send({ state: 'ready', version });
+  downloadingFile = null;
+  // hours after the start, never restart in front of the user
+  if (busy || (periodic && !isHidden())) send({ state: 'ready', version });
   else {
     send({ state: 'restarting', version });
     setTimeout(() => apply(true), 2500);
@@ -99,6 +103,7 @@ function apply(relaunch) {
   applying = true;
   const args = [SWAP_ARG + ready.exe];
   if (!relaunch) args.push('--indotela-no-start');
+  else if (isHidden()) args.push('--hidden'); // stay in the background after the update
   const child = spawn(ready.file, args, { detached: true, stdio: 'ignore' });
   child.unref();
   if (relaunch) app.quit();
@@ -121,7 +126,7 @@ function handleSwapMode() {
         catch (_) { await new Promise((r) => setTimeout(r, 500)); }
       }
     }
-    if (start) spawn(oldExe, [], { detached: true, stdio: 'ignore' }).unref();
+    if (start) spawn(oldExe, process.argv.includes('--hidden') ? ['--hidden'] : [], { detached: true, stdio: 'ignore' }).unref();
     app.exit(ok ? 0 : 1);
   });
   return true;
@@ -135,13 +140,13 @@ function cleanupOldDownloads() {
     for (const f of fs.readdirSync(dir)) {
       const leftover = (f.startsWith(UPDATE_PREFIX) && f.endsWith('.exe'))
         || (f.startsWith(`.${ASSET}.`) && f.endsWith('.download'));
-      if (leftover && path.join(dir, f) !== downloadingFile) fs.rmSync(path.join(dir, f), { force: true });
+      if (leftover && path.join(dir, f) !== downloadingFile && !(ready && path.join(dir, f) === ready.file)) fs.rmSync(path.join(dir, f), { force: true });
     }
   } catch (_) {}
 }
 
-function init(mainWindow) {
-  win = mainWindow;
+function init(mainWindow, options) {
+  win = mainWindow; isHidden = options.isHidden;
   ipcMain.handle('app-version', () => app.getVersion());
   ipcMain.on('set-busy', (_e, b) => { busy = !!b; });
   ipcMain.handle('apply-update', () => apply(true));
@@ -151,10 +156,15 @@ function init(mainWindow) {
   win.webContents.once('did-finish-load', () => {
     // the swap helper may still be closing right after an update, so tidy up a bit later
     setTimeout(cleanupOldDownloads, 15000);
-    check().catch((e) => {
+    const run = (periodic) => check(periodic).catch((e) => {
+      downloadingFile = null;
       console.warn('update check failed:', e.message);
       send({ state: 'error', message: e.message });
     });
+    run(false);
+    // the app may stay open for days in the background
+    setInterval(() => run(true), 60 * 60 * 1000);
+    setInterval(() => { if (ready && !busy && isHidden()) apply(true); }, 60 * 1000);
   });
 }
 

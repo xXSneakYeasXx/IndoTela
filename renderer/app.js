@@ -66,13 +66,14 @@ let pcIn = null;          // friend's screen -> me
 let outQueue = [], inQueue = []; // ICE candidates that arrived early
 
 // ---------- Signaling server (PeerJS) ----------
+let idRetries = 0;
 function startPeer() {
   ui.myCode.textContent = myCode;
   setStatus('Conectando ao servidor…', 'wait');
   peer = new Peer(toPeerId(myCode), { debug: 1, config: ICE });
 
   peer.on('open', () => {
-    localStorage.setItem('myCode', myCode);
+    localStorage.setItem('myCode', myCode); idRetries = 0;
     syncStatus();
   });
   peer.on('connection', (c) => {
@@ -85,7 +86,11 @@ function startPeer() {
   peer.on('error', (err) => {
     console.warn('peer error', err.type, err);
     if (err.type === 'unavailable-id') {
-      myCode = randomCode(); peer.destroy(); startPeer();
+      // usually this same app's previous session, still closing (restart after an update): friends have this
+      // code saved, so insist before giving it up
+      peer.destroy();
+      if (idRetries++ < 5) setTimeout(startPeer, 3000);
+      else { idRetries = 0; myCode = randomCode(); startPeer(); }
     } else if (err.type === 'peer-unavailable') {
       setStatus('Código não encontrado', 'err');
       toast('Não achei esse código. Confira se o app do seu amigo está aberto.');
@@ -118,6 +123,8 @@ function syncStatus() {
 }
 setInterval(() => {
   if (linked()) { try { conn.send({ t: 'ping' }); } catch (_) {} }
+  // no internet yet when Windows started: PeerJS gives up for good, so start over
+  if (peer && peer.destroyed && !conn && !idRetries) startPeer();
   if (peer && !peer.destroyed && peer.disconnected) { try { peer.reconnect(); } catch (_) {} }
   syncStatus();
 }, 5000);
@@ -158,12 +165,16 @@ let requestTimer = null;
 function showRequest(name) {
   const code = codeOf(conn);
   ui.requestTitle.textContent = (name || 'Alguém') + ' (' + code + ')';
-  ui.request.classList.remove('hidden');
-  window.tela.attention();
+  const c = conn;
+  window.tela.promptOpen('connect', ui.requestTitle.textContent).then((where) => {
+    if (where === 'window' && conn === c && !accepted) ui.request.classList.remove('hidden');
+  });
   clearTimeout(requestTimer);
   requestTimer = setTimeout(() => answerRequest(false), 60000); // nobody answered
 }
-function hideRequest() { clearTimeout(requestTimer); ui.request.classList.add('hidden'); }
+function hideRequest() { clearTimeout(requestTimer); ui.request.classList.add('hidden'); window.tela.promptClose('connect'); }
+// called by background.js when the small request window is answered
+window.onPromptAnswer = (kind, ok) => { if (kind === 'connect') answerRequest(ok); else remoteControl.answer(ok); };
 function answerRequest(ok) {
   hideRequest();
   if (!conn || !conn.open) return;
@@ -590,6 +601,7 @@ async function toggleFs() {
   const fs = await window.tela.toggleFullscreen();
   document.body.classList.toggle('fullscreen', fs);
 }
+window.tela.onLeftFullscreen(() => document.body.classList.remove('fullscreen'));
 ui.fsBtn.onclick = toggleFs;
 ui.remoteVideo.ondblclick = () => { if (!remoteControl.driving) toggleFs(); };
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('fullscreen')) toggleFs(); });

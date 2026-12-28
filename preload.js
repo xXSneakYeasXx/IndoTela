@@ -7,7 +7,14 @@ contextBridge.exposeInMainWorld('tela', {
   iceConfig: () => ipcRenderer.invoke('ice-config'),
   toggleFullscreen: () => ipcRenderer.invoke('toggle-fullscreen'),
   userName: () => ipcRenderer.invoke('user-name'),
-  attention: () => ipcRenderer.send('attention'),
+  onLeftFullscreen: (cb) => ipcRenderer.on('left-fullscreen', () => cb()),
+  // settings and requests, see background.js
+  configGet: () => ipcRenderer.invoke('config-get'),
+  configSet: (key, value) => ipcRenderer.invoke('config-set', key, !!value),
+  onOpenSettings: (cb) => ipcRenderer.on('open-settings', () => cb()),
+  promptOpen: (kind, name) => ipcRenderer.invoke('prompt-open', kind, name),
+  promptClose: (kind) => ipcRenderer.send('prompt-close', kind),
+  promptAnswer: (ok) => ipcRenderer.send('prompt-answer', !!ok),
   // remote control
   controlStart: (sourceId, name) => ipcRenderer.invoke('control-start', sourceId, name),
   controlInput: (events) => ipcRenderer.send('control-input', events),

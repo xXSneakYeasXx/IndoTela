@@ -13,18 +13,18 @@ const remoteControl = {
   requested: false,  // the friend asked and I haven't answered
   keysOn: false,     // the last click was on the friend's screen, so the keyboard goes there too
   timer: null,
+  autoShared: false, // the screen is being shared only because of the control, so both end together
   queue: [],
 
   async onSignal(m) {
     if (m.t === 'ctl-ask') {
       if (this.hosting || this.requested) return;
       if (this.driving) return send({ t: 'ctl-no', why: 'Seu amigo já está controlando um PC. Um de cada vez.' });
-      if (!localStream) return send({ t: 'ctl-no', why: 'Seu amigo não está compartilhando a tela.' });
-      if (!String(currentSourceId).startsWith('screen:')) return send({ t: 'ctl-no', why: 'Seu amigo está compartilhando só uma janela. Peça para ele compartilhar a tela inteira.' });
       this.requested = true;
       ctlUi.title.textContent = friendLabel;
-      ctlUi.box.classList.remove('hidden');
-      window.tela.attention();
+      window.tela.promptOpen('control', friendLabel).then((where) => {
+        if (where === 'window' && this.requested) ctlUi.box.classList.remove('hidden');
+      });
       clearTimeout(this.timer);
       this.timer = setTimeout(() => this.answer(false), 60000);
     } else if (m.t === 'ctl-yes' && this.waiting) {
@@ -38,22 +38,32 @@ const remoteControl = {
       window.tela.controlInput(m.e);
     } else if (m.t === 'ctl-end') {
       if (this.requested) this.closeRequest();
-      if (this.hosting) { this.hosting = false; window.tela.controlStop(); toast('Seu amigo parou de controlar.'); }
+      if (this.hosting) { this.hosting = false; window.tela.controlStop(); this.endAutoShare(); toast('Seu amigo parou de controlar.'); }
       if (this.driving) { this.setDriving(false); toast('O amigo encerrou o controle.'); }
     }
     this.refresh();
   },
 
   // ----- my PC being controlled -----
-  closeRequest() { clearTimeout(this.timer); this.requested = false; ctlUi.box.classList.add('hidden'); },
+  closeRequest() { clearTimeout(this.timer); this.requested = false; ctlUi.box.classList.add('hidden'); window.tela.promptClose('control'); },
+  endAutoShare() { if (this.autoShared) { this.autoShared = false; stopCapture(true); } },
   async answer(ok) {
     if (!this.requested) return;
     this.closeRequest();
     if (!ok) return send({ t: 'ctl-no' });
-    if (!linked() || !localStream) return;
+    if (!linked()) return;
+    if (!localStream || !String(currentSourceId).startsWith('screen:')) {
+      const screens = (await window.tela.listSources()).filter((s) => s.isScreen);
+      const s = screens.find((x) => x.primary) || screens[0];
+      if (!s || (await startCapture(s.id)) === false || !linked()) {
+        if (localStream) stopCapture(true);
+        return send({ t: 'ctl-no', why: 'Não deu para mostrar a tela do amigo.' });
+      }
+      this.autoShared = true;
+    }
     const r = await window.tela.controlStart(currentSourceId, friendLabel);
-    if (r.ok && !linked()) return window.tela.controlStop(); // gone in the meantime
-    if (!r.ok) { toast('Não deu para liberar o controle: ' + r.error, 5000); return send({ t: 'ctl-no', why: 'Não deu para liberar o controle no PC do amigo.' }); }
+    if (r.ok && !linked()) return (window.tela.controlStop(), this.endAutoShare()); // gone in the meantime
+    if (!r.ok) { this.endAutoShare(); toast('Não deu para liberar o controle: ' + r.error, 5000); return send({ t: 'ctl-no', why: 'Não deu para liberar o controle no PC do amigo.' }); }
     this.hosting = true;
     send({ t: 'ctl-yes' });
   },
@@ -63,6 +73,7 @@ const remoteControl = {
     this.hosting = false;
     window.tela.controlStop();
     send({ t: 'ctl-end' });
+    this.endAutoShare();
   },
 
   // ----- me controlling the friend's PC -----
@@ -90,10 +101,11 @@ const remoteControl = {
     this.setDriving(false);
     send({ t: 'ctl-end' });
   },
-  onFriendStopped() { if (this.waiting) { this.waiting = false; clearTimeout(this.timer); } this.stopDriving(); this.refresh(); },
+  onFriendStopped() { this.stopDriving(); this.refresh(); },
   endAll() {
     this.closeRequest(); this.waiting = false;
     if (this.hosting) { this.hosting = false; window.tela.controlStop(); }
+    this.endAutoShare();
     if (this.driving) this.setDriving(false);
     this.refresh();
   },
@@ -111,7 +123,7 @@ const remoteControl = {
   },
 
   refresh() {
-    ctlUi.btn.classList.toggle('hidden', !this.driving && !(linked() && ui.remoteVideo.srcObject));
+    ctlUi.btn.classList.toggle('hidden', !this.driving && !linked());
     ctlUi.btn.textContent = this.driving ? 'Parar de controlar' : this.waiting ? 'Cancelar pedido de controle' : 'Pedir controle';
     ctlUi.btn.className = (this.driving ? 'danger' : 'ghost') + (ctlUi.btn.classList.contains('hidden') ? ' hidden' : '');
   },
@@ -125,6 +137,7 @@ window.tela.onControlEnded(() => {
   if (!remoteControl.hosting) return;
   remoteControl.hosting = false;
   send({ t: 'ctl-end' });
+  remoteControl.endAutoShare();
   toast('Controle encerrado. Seu amigo não mexe mais no seu PC.', 5000);
 });
 setInterval(() => remoteControl.refresh(), 500);

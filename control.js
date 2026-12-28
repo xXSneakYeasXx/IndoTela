@@ -10,6 +10,7 @@ const SILENCE_MS = 3000; // the friend's app sends something at least every 500 
 
 let win = null;
 let getSource = () => null;
+let background = null;
 let session = null; // { displayId, banner, keys, buttons, last, timer }
 let input = null;   // native module, loaded on first use
 
@@ -31,7 +32,8 @@ function start(sourceId, name) {
   catch (e) { console.error('control-input', e); return { ok: false, error: 'o Windows não deixou carregar o controle' }; }
 
   const hasKey = globalShortcut.register(STOP_KEY, () => stop(true));
-  const width = 520, height = 46;
+  const silent = background.isSilent(); // smaller notice, but never without one
+  const width = silent ? 300 : 520, height = silent ? 28 : 46;
   const banner = new BrowserWindow({
     width, height, x: Math.round(display.workArea.x + (display.workArea.width - width) / 2), y: display.workArea.y,
     frame: false, resizable: false, minimizable: false, maximizable: false, skipTaskbar: true, focusable: false,
@@ -39,12 +41,13 @@ function start(sourceId, name) {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
   banner.setAlwaysOnTop(true, 'screen-saver');
-  banner.loadFile(path.join(__dirname, 'renderer', 'control-banner.html'), { query: { name: String(name || 'Seu amigo'), key: hasKey ? '1' : '' } });
+  banner.loadFile(path.join(__dirname, 'renderer', 'control-banner.html'), { query: { name: String(name || 'Seu amigo'), key: hasKey ? '1' : '', small: silent ? '1' : '' } });
   banner.once('ready-to-show', () => { if (!banner.isDestroyed()) banner.showInactive(); });
   banner.on('closed', () => { if (session && session.banner === banner) stop(true); }); // no banner, no control
 
   session = { displayId: display.id, banner, keys: new Set(), buttons: new Set(), last: Date.now() };
   session.timer = setInterval(() => { if (Date.now() - session.last > SILENCE_MS) releaseAll(); }, 500);
+  background.stepAside();
   return { ok: true };
 }
 
@@ -56,6 +59,7 @@ function stop(notify) {
   clearInterval(timer);
   globalShortcut.unregister(STOP_KEY);
   if (!banner.isDestroyed()) banner.destroy();
+  background.stepBack();
   if (notify && win && !win.isDestroyed()) win.webContents.send('control-ended');
 }
 
@@ -80,8 +84,8 @@ function handle(e) {
   else if (t === 'r') releaseAll();
 }
 
-function init(mainWindow, sourceLookup) {
-  win = mainWindow; getSource = sourceLookup;
+function init(mainWindow, sourceLookup, backgroundModule) {
+  win = mainWindow; getSource = sourceLookup; background = backgroundModule;
   const fromApp = (e) => win && !win.isDestroyed() && e.sender === win.webContents;
   ipcMain.handle('control-start', (e, sourceId, name) => (fromApp(e) ? start(sourceId, name) : { ok: false }));
   ipcMain.on('control-input', (e, events) => {
@@ -98,4 +102,4 @@ function init(mainWindow, sourceLookup) {
   win.on('closed', () => stop(false));
 }
 
-module.exports = { init };
+module.exports = { init, stopFromHere: () => stop(true) };

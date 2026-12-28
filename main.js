@@ -1,7 +1,8 @@
-const { app, BrowserWindow, desktopCapturer, session, ipcMain } = require('electron');
+const { app, BrowserWindow, desktopCapturer, session, ipcMain, screen } = require('electron');
 const path = require('path');
 const updater = require('./updater');
 const control = require('./control');
+const background = require('./background');
 
 // Started by an update to replace the old .exe: no window, see updater.js
 const swapping = updater.handleSwapMode();
@@ -14,15 +15,22 @@ app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 // Separate profile when TELA_PROFILE is set (lets two copies run on one PC for testing)
 if (process.env.TELA_PROFILE) app.setPath('userData', path.join(app.getPath('temp'), 'indotela-' + process.env.TELA_PROFILE));
 
+// One copy at a time: opening the .exe again just shows the one already running in the background
+const primary = swapping || app.requestSingleInstanceLock();
+if (!primary) app.quit();
+const startHidden = process.argv.includes(background.HIDDEN_ARG);
+
 let win;
 let pendingSource = null; // { id, audio }
 
 function createWindow() {
+  background.load();
   win = new BrowserWindow({
     width: 1400,
     height: 860,
     minWidth: 900,
     minHeight: 600,
+    show: false, // background.js shows it, unless started with Windows
     backgroundColor: '#0f1115',
     title: 'IndoTela',
     icon: path.join(__dirname, 'icones', 'icone-oficial.png'),
@@ -55,8 +63,9 @@ function createWindow() {
     callback(streams);
   });
 
-  updater.init(win);
-  control.init(win, (id) => sourceCache.get(id));
+  updater.init(win, { isHidden: background.isHidden });
+  control.init(win, (id) => sourceCache.get(id), background);
+  background.init(win, { hidden: startHidden, stopControl: control.stopFromHere });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   // warm up the capture backend so the first "Compartilhar" opens faster
   desktopCapturer.getSources({ types: ['screen'], thumbnailSize: NO_THUMB }).catch(() => {});
@@ -75,12 +84,14 @@ ipcMain.handle('list-sources', async () => {
   sourceCache.clear();
   const all = [...screens, ...windows].filter((s) => !s.name.startsWith('IndoTela'));
   for (const s of all) sourceCache.set(s.id, s);
+  const mainDisplay = String(screen.getPrimaryDisplay().id);
   return all.map((s) => {
     const isScreen = s.id.startsWith('screen:');
     return {
       id: s.id,
       name: s.name,
       isScreen,
+      primary: isScreen && s.display_id === mainDisplay,
       thumb: isScreen ? s.thumbnail.toDataURL() : null,
       icon: !isScreen && s.appIcon && !s.appIcon.isEmpty() ? s.appIcon.toDataURL() : null,
     };
@@ -116,13 +127,11 @@ ipcMain.handle('select-source', (_e, id, audio) => {
 ipcMain.handle('user-name', () => {
   try { return require('os').userInfo().username || ''; } catch (_) { return ''; }
 });
-// an incoming connection request blinks the taskbar button when the app is not in front
-ipcMain.on('attention', () => { if (win && !win.isFocused()) win.flashFrame(true); });
 
 ipcMain.handle('toggle-fullscreen', () => {
   if (win) win.setFullScreen(!win.isFullScreen());
   return win ? win.isFullScreen() : false;
 });
 
-app.whenReady().then(() => { if (!swapping) createWindow(); });
+app.whenReady().then(() => { if (!swapping && primary) createWindow(); });
 app.on('window-all-closed', () => app.quit());

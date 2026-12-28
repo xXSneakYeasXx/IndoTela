@@ -28,6 +28,7 @@
     </div>
 
     <div id="status" class="pill off">Iniciando…</div>
+    <button id="settingsBtn" class="ghost" title="Configurações">⚙</button>
   </header>
 
   <section id="toolbar">
@@ -118,10 +119,22 @@
     </div>
   </div>
 
+  <div id="settings" class="modal hidden">
+    <div class="modal-box settings-box">
+      <div class="modal-head"><h3>Configurações</h3><button id="settingsClose" class="ghost small">Fechar</button></div>
+      <label class="opt"><input type="checkbox" id="cfgStart" />
+        <span><b>Iniciar com o Windows</b><small>O IndoTela abre sozinho, escondido perto do relógio, pronto para receber pedidos.</small></span></label>
+      <label class="opt"><input type="checkbox" id="cfgBackground" />
+        <span><b>Continuar em segundo plano</b><small>Fechar ou minimizar deixa o app perto do relógio. Para sair de vez, use o botão direito no ícone.</small></span></label>
+      <label class="opt"><input type="checkbox" id="cfgSilent" />
+        <span><b>Permitir silencioso</b><small>Quando chega um pedido, aparece só uma janelinha com Permitir e Recusar. O IndoTela fica escondido, e durante o controle fica só um aviso pequeno na tela.</small></span></label>
+    </div>
+  </div>
+
   <div id="ctlRequest" class="modal hidden">
     <div class="modal-box request-box">
       <h3 id="ctlTitle">Pedido de controle</h3>
-      <p>quer usar o mouse e o teclado do <b>seu PC</b>.<br />Isso libera tudo no PC. Permita só para quem você confia.</p>
+      <p>quer ver a sua tela inteira e usar o mouse e o teclado do <b>seu PC</b>.<br />Isso libera tudo no PC. Permita só para quem você confia.</p>
       <div class="request-actions">
         <button id="ctlReject" class="ghost">Recusar</button>
         <button id="ctlAccept" class="danger">Permitir controle</button>
@@ -140,5 +153,6 @@
   <script src="../node_modules/peerjs/dist/peerjs.min.js"></script>
   <script src="app.js"></script>
   <script src="control.js"></script>
+  <script src="settings.js"></script>
 </body>
 </html>

@@ -136,9 +136,15 @@ body.pip-hidden .pip { display: none; }
 
 /* Remote control */
 #ctlStop { display: none; }
-body.driving #remoteVideo { cursor: crosshair; }
+body.driving #remoteVideo { cursor: none; } /* the friend's own cursor is already in the picture */
 body.driving .pip { display: none; }
 body.driving:not(.fullscreen) .remote-controls { display: none; } /* the toolbar has the stop button; keep the friend's corners free */
 body.driving.fullscreen .remote-controls { right: auto; left: 50%; transform: translateX(-50%); top: 0; opacity: .85; }
 body.driving.fullscreen #ctlStop { display: inline-block; }
 body.driving.fullscreen #muteBtn, body.driving.fullscreen #volume { display: none; }
+
+/* Settings */
+.settings-box { width: min(560px, 92vw); }
+.opt { display: flex; gap: 12px; align-items: flex-start; padding: 14px 0 2px; cursor: pointer; }
+.opt input { margin-top: 3px; }
+.opt small { display: block; color: #8a93a6; margin-top: 3px; line-height: 1.4; }

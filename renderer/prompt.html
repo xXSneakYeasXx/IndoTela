@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'self'" />
+  <title>IndoTela pedido</title>
+  <style>
+    body { margin: 0; height: 100vh; box-sizing: border-box; padding: 16px 18px; display: flex; flex-direction: column; overflow: hidden;
+      background: #161a21; color: #e6e9f0; border: 1px solid #3a4150; font: 14px/1.4 "Segoe UI", sans-serif; user-select: none; }
+    header { display: flex; align-items: center; gap: 8px; color: #8a93a6; font-size: 12px; }
+    header img { width: 18px; height: 18px; }
+    h1 { font-size: 17px; margin: 10px 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    p { margin: 0; color: #aab2c3; }
+    div { margin-top: auto; display: flex; gap: 10px; }
+    button { flex: 1; font: 600 14px "Segoe UI", sans-serif; color: #e6e9f0; background: transparent; border: 1px solid #3a4150; border-radius: 9px; padding: 9px; cursor: pointer; }
+    #yes { background: #3b6cf6; border-color: #3b6cf6; }
+    #yes.control { background: #c9384a; border-color: #c9384a; }
+  </style>
+</head>
+<body>
+  <header><img src="../icones/icone-oficial.png" alt="" />IndoTela</header>
+  <h1 id="name"></h1>
+  <p id="text"></p>
+  <div><button id="no">Recusar</button><button id="yes">Permitir</button></div>
+  <script src="prompt.js"></script>
+</body>
+</html>
