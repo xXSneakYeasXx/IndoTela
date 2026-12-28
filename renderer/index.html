@@ -33,6 +33,7 @@
   <section id="toolbar">
     <button id="shareBtn" class="primary">Compartilhar minha tela</button>
     <button id="stopBtn" class="danger hidden">Parar de compartilhar</button>
+    <button id="pipBtn" class="ghost hidden" title="Miniatura da sua tela no canto. O amigo continua vendo normalmente.">Ocultar minha tela</button>
 
     <label>Modo
       <select id="mode">
@@ -87,6 +88,7 @@
       <video id="localVideo" autoplay playsinline muted></video>
       <div id="localStats" class="stats"></div>
       <span class="pip-label">Minha tela</span>
+      <button id="pipHide" class="pip-hide" title="Ocultar esta miniatura (o amigo continua vendo)">✕</button>
     </div>
   </main>
 

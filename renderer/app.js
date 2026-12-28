@@ -15,7 +15,7 @@ const $ = (id) => document.getElementById(id);
 const ui = {
   myCode: $('myCode'), copyCode: $('copyCode'), friendCode: $('friendCode'),
   connectBtn: $('connectBtn'), disconnectBtn: $('disconnectBtn'), status: $('status'),
-  shareBtn: $('shareBtn'), stopBtn: $('stopBtn'),
+  shareBtn: $('shareBtn'), stopBtn: $('stopBtn'), pipBtn: $('pipBtn'), pipHide: $('pipHide'),
   mode: $('mode'), bitrate: $('bitrate'), resolution: $('resolution'), codec: $('codec'), audio: $('audio'),
   remoteVideo: $('remoteVideo'), remotePlaceholder: $('remotePlaceholder'), remoteStats: $('remoteStats'),
   localWrap: $('localWrap'), localVideo: $('localVideo'), localStats: $('localStats'),
@@ -486,7 +486,7 @@ async function startCapture(sourceId, silent = false) {
   ui.localVideo.srcObject = localStream;
   ui.localWrap.classList.remove('hidden');
   ui.shareBtn.textContent = 'Trocar tela';
-  ui.stopBtn.classList.remove('hidden');
+  ui.stopBtn.classList.remove('hidden'); ui.pipBtn.classList.remove('hidden');
   if (settings.audio && !localStream.getAudioTracks().length) toast('Áudio do PC indisponível: enviando só o vídeo.');
   if (silent) { if (linked()) startOutgoing(); return true; }
   if (linked()) startOutgoing();
@@ -502,7 +502,7 @@ function stopCapture(notify) {
   ui.localVideo.srcObject = null;
   ui.localWrap.classList.add('hidden'); ui.localWrap.classList.remove('big');
   ui.shareBtn.textContent = 'Compartilhar minha tela';
-  ui.stopBtn.classList.add('hidden');
+  ui.stopBtn.classList.add('hidden'); ui.pipBtn.classList.add('hidden');
 }
 
 // ---------- Live stats ----------
@@ -590,6 +590,16 @@ ui.fsBtn.onclick = toggleFs;
 ui.remoteVideo.ondblclick = toggleFs;
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('fullscreen')) toggleFs(); });
 ui.localWrap.onclick = () => ui.localWrap.classList.toggle('big');
+// hides only my own preview; the capture and what the friend receives are untouched
+function setPipHidden(hide) {
+  localStorage.setItem('pipHidden', hide ? '1' : '');
+  document.body.classList.toggle('pip-hidden', hide);
+  if (hide) ui.localWrap.classList.remove('big');
+  ui.pipBtn.textContent = hide ? 'Mostrar minha tela' : 'Ocultar minha tela';
+}
+ui.pipBtn.onclick = () => setPipHidden(!document.body.classList.contains('pip-hidden'));
+ui.pipHide.onclick = (e) => { e.stopPropagation(); setPipHidden(true); };
+setPipHidden(localStorage.getItem('pipHidden') === '1');
 
 // ---------- Auto-update ----------
 const upd = { bar: $('updateBar'), text: $('updateText'), fill: $('updateFill'), btn: $('updateBtn') };

@@ -129,3 +129,7 @@ body.fullscreen .pip:not(.big) { display: none; }
 .request-actions { display: flex; gap: 10px; justify-content: center; }
 .request-actions button { min-width: 120px; }
 .recent-edit { width: 100%; padding: 3px 6px; font-weight: 600; }
+
+/* Hide my own preview */
+body.pip-hidden .pip { display: none; }
+.pip-hide { position: absolute; top: 6px; right: 6px; z-index: 1; padding: 2px 8px; font-size: 13px; background: rgba(0,0,0,.65); }
