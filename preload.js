@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('tela', {
   controlStart: (sourceId, name) => ipcRenderer.invoke('control-start', sourceId, name),
   controlInput: (events) => ipcRenderer.send('control-input', events),
   controlStop: () => ipcRenderer.send('control-stop'),
+  controlShrink: (small) => ipcRenderer.send('control-shrink', !!small),
   onControlEnded: (cb) => ipcRenderer.on('control-ended', () => cb()),
   setDriving: (on) => ipcRenderer.send('set-driving', !!on),
   // auto-update

@@ -37,7 +37,7 @@ function start(sourceId, name) {
   const banner = new BrowserWindow({
     width, height, x: Math.round(display.workArea.x + (display.workArea.width - width) / 2), y: display.workArea.y,
     frame: false, resizable: false, minimizable: false, maximizable: false, skipTaskbar: true, focusable: false,
-    show: false, alwaysOnTop: true, title: 'IndoTela controle', backgroundColor: '#c9384a',
+    show: false, alwaysOnTop: true, title: 'IndoTela controle', transparent: true, hasShadow: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
   banner.setAlwaysOnTop(true, 'screen-saver');
@@ -45,7 +45,7 @@ function start(sourceId, name) {
   banner.once('ready-to-show', () => { if (!banner.isDestroyed()) banner.showInactive(); });
   banner.on('closed', () => { if (session && session.banner === banner) stop(true); }); // no banner, no control
 
-  session = { displayId: display.id, banner, keys: new Set(), buttons: new Set(), last: Date.now() };
+  session = { displayId: display.id, banner, full: { width, height }, keys: new Set(), buttons: new Set(), last: Date.now() };
   session.timer = setInterval(() => { if (Date.now() - session.last > SILENCE_MS) releaseAll(); }, 500);
   background.stepAside();
   return { ok: true };
@@ -95,6 +95,17 @@ function init(mainWindow, sourceLookup, backgroundModule) {
   });
   // from the app window (already knows) or from the banner's button (the app has to be told)
   ipcMain.on('control-stop', (e) => stop(!fromApp(e)));
+  // the dash on the notice shrinks it to a thin red tab: out of the way, but still there to be seen
+  ipcMain.on('control-shrink', (e, small) => {
+    if (!session || session.banner.isDestroyed() || e.sender !== session.banner.webContents) return;
+    const { width, height } = small ? { width: 56, height: 8 } : session.full;
+    const b = session.banner.getBounds();
+    const area = screen.getDisplayMatching(b).workArea;
+    const x = Math.round(b.x + (b.width - width) / 2);
+    session.banner.setBounds({ x: Math.min(area.x + area.width - width, Math.max(area.x, x)), y: small ? area.y : Math.max(area.y, b.y), width, height });
+    // Windows keeps a minimum window height, so cut the rest off (not drawn, and clicks go through)
+    session.banner.setShape(small ? [{ x: 0, y: 0, width, height }] : []);
+  });
   // while I'm controlling the friend, Ctrl+R, Ctrl+W, Alt... belong to their PC, not to this window
   ipcMain.on('set-driving', (e, on) => { if (fromApp(e)) win.webContents.setIgnoreMenuShortcuts(!!on); });
   win.webContents.on('did-start-loading', () => stop(false));

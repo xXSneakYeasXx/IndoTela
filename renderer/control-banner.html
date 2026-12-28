@@ -5,17 +5,24 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'" />
   <title>IndoTela controle</title>
   <style>
-    body { margin: 0; height: 100vh; display: flex; align-items: center; gap: 12px; padding: 0 12px; box-sizing: border-box;
-      background: #c9384a; color: #fff; font: 600 14px "Segoe UI", sans-serif; user-select: none; overflow: hidden; -webkit-app-region: drag; }
+    body { margin: 0; }
+    main { height: 100vh; display: flex; align-items: center; gap: 12px; padding: 0 12px; box-sizing: border-box;
+      background: #c9384a; color: #fff; font: 600 14px "Segoe UI", sans-serif; user-select: none; overflow: hidden; border-radius: 0 0 9px 9px; -webkit-app-region: drag; }
     #text { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    body.small { font-size: 12px; gap: 8px; padding: 0 6px 0 10px; }
+    body.small main { font-size: 12px; gap: 8px; padding: 0 6px 0 10px; }
     body.small button { padding: 2px 9px; border-radius: 5px; }
     button { font: inherit; color: #c9384a; background: #fff; border: 0; border-radius: 7px; padding: 6px 12px; cursor: pointer; white-space: nowrap; -webkit-app-region: no-drag; }
+    #hide { background: rgba(255,255,255,.22); color: #fff; }
+    body.tab main { height: 8px; padding: 0; border-radius: 0 0 6px 6px; cursor: pointer; -webkit-app-region: no-drag; }
+    body.tab main > * { display: none; }
   </style>
 </head>
 <body>
+<main>
   <span id="text"></span>
+  <button id="hide" title="Esconder este aviso">–</button>
   <button id="stop">Parar</button>
+</main>
   <script src="control-banner.js"></script>
 </body>
 </html>

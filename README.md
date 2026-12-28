@@ -15,7 +15,7 @@ Aplicativo portátil para Windows (um `.exe` só, sem instalar).
 Com a tela do amigo aberta, clique em **Pedir controle**. Ele precisa clicar em **Permitir controle** toda vez.
 
 - Ele não precisa estar compartilhando: ao permitir, a tela inteira dele aparece para você, e some quando o controle acaba.
-- Quem é controlado vê uma faixa vermelha e pode cortar pelo botão **Parar** ou com `Ctrl+Alt+F12`.
+- Quem é controlado vê uma faixa vermelha e pode cortar pelo botão **Parar** ou com `Ctrl+Alt+F12`. O traço (–) encolhe a faixa para uma marquinha no topo da tela.
 - Não funciona em programas abertos como administrador nem na tela de permissão do Windows. Não use em jogos com anti-cheat.
 
 ## Segundo plano e configurações
