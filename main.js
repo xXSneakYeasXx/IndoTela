@@ -5,9 +5,11 @@ const control = require('./control');
 const background = require('./background');
 const access = require('./access');
 const admin = require('./admin');
+const cursor = require('./control-cursor');
 
 // Started by an update to replace the old .exe: no window, see updater.js
-const swapping = updater.handleSwapMode();
+const guarding = cursor.guard(); // the helper of control-cursor.js: waits and exits
+const swapping = !guarding && updater.handleSwapMode();
 
 // Prefer GPU encoding/decoding and avoid throttling when the window is in background
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
@@ -19,7 +21,7 @@ if (/^\w+$/.test(admin.profile)) app.setPath('userData', path.join(app.getPath('
 
 // Setting up administrator mode, or handing over to the task that opens the app with full rights
 background.load();
-const handedOver = !swapping && admin.early({ adminMode: background.get('adminMode'), hiddenArg: background.HIDDEN_ARG });
+const handedOver = guarding || !swapping && admin.early({ adminMode: background.get('adminMode'), hiddenArg: background.HIDDEN_ARG });
 
 // One copy at a time: opening the .exe again just shows the one already running in the background
 const primary = !handedOver && (swapping || app.requestSingleInstanceLock({ installed: admin.installed() }));
@@ -68,6 +70,7 @@ function createWindow() {
     callback(streams);
   });
 
+  cursor.recover();
   updater.init(win, { isHidden: background.isHidden });
   control.init(win, (id) => sourceCache.get(id), background);
   background.init(win, { hidden: startHidden, stopControl: control.stopFromHere, isBusy: updater.isBusy });

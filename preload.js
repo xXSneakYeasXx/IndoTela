@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('tela', {
   // remote control
   controlStart: (sourceId, name) => ipcRenderer.invoke('control-start', sourceId, name),
   controlInput: (events) => ipcRenderer.send('control-input', events),
+  controlHideCursor: () => ipcRenderer.invoke('control-hide-cursor'),
+  onControlCursor: (cb) => ipcRenderer.on('control-cursor', (_e, shape) => cb(shape)),
   controlStop: () => ipcRenderer.send('control-stop'),
   controlShrink: (small) => ipcRenderer.send('control-shrink', !!small),
   onControlEnded: (cb) => ipcRenderer.on('control-ended', () => cb()),

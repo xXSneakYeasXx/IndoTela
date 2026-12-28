@@ -4,6 +4,7 @@
 // everything with a stop button, and STOP_KEY ends it from anywhere. Input is dropped outside a session.
 const { BrowserWindow, globalShortcut, ipcMain, screen } = require('electron');
 const path = require('path');
+const cursor = require('./control-cursor');
 
 const STOP_KEY = 'Control+Alt+F12';
 const SILENCE_MS = 3000; // the friend's app sends something at least every 500 ms
@@ -60,6 +61,8 @@ function stop(notify) {
   globalShortcut.unregister(STOP_KEY);
   if (!banner.isDestroyed()) banner.destroy();
   background.stepBack();
+  // the capture keeps the last pointer it saw, so one that goes on has to be reopened to show it again
+  if (cursor.show() && win && !win.isDestroyed()) win.webContents.executeJavaScript('setTimeout(() => remoteControl.reopenCapture(), 200); 1', true).catch(() => {});
   if (notify && win && !win.isDestroyed()) win.webContents.send('control-ended');
 }
 
@@ -88,6 +91,7 @@ function init(mainWindow, sourceLookup, backgroundModule) {
   win = mainWindow; getSource = sourceLookup; background = backgroundModule;
   const fromApp = (e) => win && !win.isDestroyed() && e.sender === win.webContents;
   ipcMain.handle('control-start', (e, sourceId, name) => (fromApp(e) ? start(sourceId, name) : { ok: false }));
+  ipcMain.handle('control-hide-cursor', (e) => !!session && fromApp(e) && cursor.hide((shape) => { if (win && !win.isDestroyed()) win.webContents.send('control-cursor', shape); }));
   ipcMain.on('control-input', (e, events) => {
     if (!session || !fromApp(e) || !Array.isArray(events)) return;
     session.last = Date.now();

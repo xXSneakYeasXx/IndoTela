@@ -1,12 +1,14 @@
 'use strict';
 // Remote control between the two apps. "Hosting" = the friend uses my PC; "driving" = I use theirs.
-// Messages: ctl-ask, ctl-yes {fast}, ctl-no {why}, ctl-in {e: events, n: order}, ctl-end.
+// Messages: ctl-ask {cur}, ctl-yes {fast}, ctl-no {why}, ctl-in {e: events, n: order}, ctl-cur {c: pointer shape}, ctl-end.
 // Plain mouse moves go through a second channel that never resends, so a lost packet doesn't hold up
 // the next ones. Clicks and keys stay on the reliable one.
 const ctlUi = {
   btn: $('ctlBtn'), stop: $('ctlStop'), box: $('ctlRequest'), title: $('ctlTitle'),
   accept: $('ctlAccept'), reject: $('ctlReject'),
 };
+
+const POINTERS = ['default', 'text', 'wait', 'crosshair', 'nwse-resize', 'nesw-resize', 'ew-resize', 'ns-resize', 'move', 'not-allowed', 'pointer', 'progress', 'help', 'none'];
 
 const remoteControl = {
   driving: false,
@@ -22,6 +24,7 @@ const remoteControl = {
   seq: 0,            // order of everything I send
   seen: 0,           // newest order received, so late moves are dropped
   lastMove: null, resend: 0,
+  friendDraws: false, // the friend's version draws the pointer itself, so mine can leave the picture
 
   // both sides open the same numbered channel, so nothing has to be negotiated
   openFast(c) {
@@ -44,7 +47,7 @@ const remoteControl = {
     if (m.t === 'ctl-ask') {
       if (this.hosting || this.requested) return;
       if (this.driving) return send({ t: 'ctl-no', why: 'Seu amigo já está controlando um PC. Um de cada vez.' });
-      this.requested = true;
+      this.requested = true; this.friendDraws = !!m.cur;
       // a trusted friend who proved the password: main.js answers yes for the owner
       if (conn._trusted && await window.tela.access('control', codeOf(conn))) return;
       if (!this.requested) return;
@@ -61,6 +64,8 @@ const remoteControl = {
     } else if (m.t === 'ctl-no' && this.waiting) {
       clearTimeout(this.timer); this.waiting = false;
       toast(String(m.why || 'Seu amigo recusou o controle.').slice(0, 200), 5000);
+    } else if (m.t === 'ctl-cur' && (this.driving || this.waiting)) {
+      this.setPointer(m.c);
     } else if (m.t === 'ctl-in' && this.hosting) {
       if (m.n > this.seen) this.seen = m.n;
       window.tela.controlInput(m.e);
@@ -80,21 +85,36 @@ const remoteControl = {
     this.closeRequest();
     if (!ok) return send({ t: 'ctl-no' });
     if (!linked()) return;
-    if (!localStream || !String(currentSourceId).startsWith('screen:')) {
+    const sharing = !!localStream && String(currentSourceId).startsWith('screen:');
+    let source = currentSourceId;
+    if (!sharing) {
       const screens = (await window.tela.listSources()).filter((s) => s.isScreen);
       const s = screens.find((x) => x.primary) || screens[0];
-      if (!s || (await startCapture(s.id)) === false || !linked()) {
-        if (localStream) stopCapture(true);
+      if (!s) return send({ t: 'ctl-no', why: 'Não deu para mostrar a tela do amigo.' });
+      source = s.id;
+    }
+    this.cut = false;
+    const r = await window.tela.controlStart(source, friendLabel);
+    if (r.ok) {
+      // a capture only notices the hidden pointer when it starts, so hide first and then (re)start it
+      const hidden = this.friendDraws && linked() && await window.tela.controlHideCursor();
+      if ((hidden || !sharing) && linked() && !(await startCapture(source, true))) {
+        window.tela.controlStop(); stopCapture(true);
         return send({ t: 'ctl-no', why: 'Não deu para mostrar a tela do amigo.' });
       }
-      this.autoShared = true;
+      this.autoShared = !sharing;
     }
-    const r = await window.tela.controlStart(currentSourceId, friendLabel);
-    if (r.ok && !linked()) return (window.tela.controlStop(), this.endAutoShare()); // gone in the meantime
-    if (!r.ok) { this.endAutoShare(); toast('Não deu para liberar o controle: ' + r.error, 5000); return send({ t: 'ctl-no', why: 'Não deu para liberar o controle no PC do amigo.' }); }
+    if (r.ok && (this.cut || !linked())) { // cut here, or the friend is gone, in the meantime
+      window.tela.controlStop(); this.endAutoShare();
+      if (this.cut) this.suspendTrust();
+      return send({ t: 'ctl-no' });
+    }
+    if (!r.ok) { toast('Não deu para liberar o controle: ' + r.error, 5000); return send({ t: 'ctl-no', why: 'Não deu para liberar o controle no PC do amigo.' }); }
     this.hosting = true; this.seen = 0;
     send({ t: 'ctl-yes', fast: !!this.fast });
   },
+  // called by control.js when the pointer is back in this PC
+  reopenCapture() { if (localStream && currentSourceId && !this.hosting) startCapture(currentSourceId, true); },
   // cutting the control also suspends the trusted entry for a while, or the friend could just start again
   suspendTrust() { if (conn && conn._trusted) { conn._trusted = false; window.tela.access('pause'); } },
   stopHosting() {
@@ -111,7 +131,7 @@ const remoteControl = {
     if (this.waiting) { this.waiting = false; clearTimeout(this.timer); send({ t: 'ctl-end' }); return this.refresh(); }
     if (this.hosting) return toast('Seu amigo está controlando o seu PC. Um de cada vez.');
     this.waiting = true;
-    send({ t: 'ctl-ask' });
+    send({ t: 'ctl-ask', cur: 1 });
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.waiting = false; send({ t: 'ctl-end' }); this.refresh();
@@ -119,7 +139,9 @@ const remoteControl = {
     }, 65000);
     this.refresh();
   },
+  setPointer(shape) { ui.remoteVideo.style.cursor = POINTERS.includes(shape) ? shape : ''; },
   setDriving(on) {
+    if (!on) this.setPointer('');
     this.driving = on; this.keysOn = on; this.queue = []; this.lastMove = null; this.useFast = false;
     document.body.classList.toggle('driving', on);
     window.tela.setDriving(on);
@@ -174,8 +196,9 @@ ctlUi.btn.onclick = () => (remoteControl.driving ? remoteControl.stopDriving() :
 ctlUi.stop.onclick = () => remoteControl.stopDriving();
 ctlUi.accept.onclick = () => remoteControl.answer(true);
 ctlUi.reject.onclick = () => remoteControl.answer(false);
+window.tela.onControlCursor((c) => send({ t: 'ctl-cur', c }));
 window.tela.onControlEnded(() => {
-  if (!remoteControl.hosting) return;
+  if (!remoteControl.hosting) { remoteControl.cut = true; return; }
   remoteControl.hosting = false; remoteControl.suspendTrust();
   send({ t: 'ctl-end' });
   remoteControl.endAutoShare();
