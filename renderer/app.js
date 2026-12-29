@@ -621,6 +621,29 @@ ui.pipBtn.onclick = () => setPipHidden(!document.body.classList.contains('pip-hi
 ui.pipHide.onclick = (e) => { e.stopPropagation(); setPipHidden(true); };
 setPipHidden(localStorage.getItem('pipHidden') === '1');
 
+// ---------- Tray menu (background.js) ----------
+let lastTray = '', trayBusy = false;
+function tellTray() {
+  const s = { sharing: !!localStream, source: currentSourceId, sendSound: ui.audio.checked, hearSound: !ui.remoteVideo.muted, linked: linked() };
+  if (JSON.stringify(s) !== lastTray) { lastTray = JSON.stringify(s); window.tela.trayState(s); }
+}
+// Returns a message when there is something to tell, since the window is usually hidden.
+window.trayAction = async (what, value) => {
+  if (trayBusy) return '';
+  trayBusy = true;
+  try {
+    if (what === 'share' && !(localStream && currentSourceId === value)) {
+      if (!(await startCapture(value, true))) return 'Não foi possível compartilhar essa tela.';
+      if (!linked()) return 'Tela pronta. Ela vai ser enviada assim que vocês conectarem.';
+    }
+    if (what === 'picker') openPicker();
+    if (what === 'stop' && localStream) stopCapture(true);
+    if (what === 'sendSound' && ui.audio.checked !== value) { ui.audio.checked = value; await ui.audio.onchange(); }
+    if (what === 'hearSound' && ui.remoteVideo.muted === value) ui.muteBtn.click();
+    return '';
+  } finally { trayBusy = false; tellTray(); }
+};
+
 // ---------- Auto-update ----------
 const upd = { bar: $('updateBar'), text: $('updateText'), fill: $('updateFill'), btn: $('updateBtn') };
 let lastBusy = null;
@@ -628,10 +651,11 @@ setInterval(() => {
   // while connected or sharing, a downloaded update waits instead of restarting the app
   const busy = linked() || !!localStream;
   if (busy !== lastBusy) { lastBusy = busy; window.tela.setBusy(busy); }
+  tellTray();
 }, 500);
 
 window.tela.onUpdate((s) => {
-  if (s.state === 'error') return; // no internet or GitHub down: just keep using this version
+  if (s.state === 'error') { upd.bar.classList.add('hidden'); return; } // no internet or GitHub down: just keep using this version
   upd.bar.classList.remove('hidden');
   upd.btn.classList.toggle('hidden', s.state !== 'ready');
   upd.fill.parentElement.classList.toggle('hidden', s.state !== 'downloading');

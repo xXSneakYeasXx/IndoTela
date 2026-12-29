@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('tela', {
   // settings and requests, see background.js
   configGet: () => ipcRenderer.invoke('config-get'),
   configSet: (key, value) => ipcRenderer.invoke('config-set', key, !!value),
+  trayState: (state) => ipcRenderer.send('tray-state', state),
   onOpenSettings: (cb) => ipcRenderer.on('open-settings', () => cb()),
   promptOpen: (kind, name) => ipcRenderer.invoke('prompt-open', kind, name),
   promptClose: (kind) => ipcRenderer.send('prompt-close', kind),

@@ -71,14 +71,32 @@ function createWindow() {
   });
 
   cursor.recover();
-  updater.init(win, { isHidden: background.isHidden });
+  updater.init(win, { isHidden: background.isHidden, notify: background.notify });
   control.init(win, (id) => sourceCache.get(id), background);
-  background.init(win, { hidden: startHidden, stopControl: control.stopFromHere, isBusy: updater.isBusy });
+  background.init(win, { hidden: startHidden, stopControl: control.stopFromHere, isBusy: updater.isBusy, screens: () => screenList, updater });
   admin.init(win, { background });
   access.init(win, { onEnter: (name) => background.notify('Entrada com senha', `${name} entrou neste PC pelo IndoTela com a senha de acesso.`) });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  // warm up the capture backend so the first "Compartilhar" opens faster
-  desktopCapturer.getSources({ types: ['screen'], thumbnailSize: NO_THUMB }).catch(() => {});
+  // also warms up the capture backend, so the first "Compartilhar" opens faster
+  refreshScreens();
+  for (const ev of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(ev, refreshScreens);
+}
+
+// Screens offered in the tray menu, ready before it is opened
+let screenList = [];
+async function refreshScreens() {
+  try {
+    const found = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: NO_THUMB });
+    const displays = screen.getAllDisplays(), main = String(screen.getPrimaryDisplay().id);
+    for (const id of [...sourceCache.keys()]) if (id.startsWith('screen:')) sourceCache.delete(id);
+    screenList = found.map((s, i) => {
+      sourceCache.set(s.id, s);
+      const d = displays.find((x) => String(x.id) === s.display_id);
+      const size = d ? `${Math.round(d.size.width * d.scaleFactor)}x${Math.round(d.size.height * d.scaleFactor)}` : '';
+      const details = [d && d.label, size, s.display_id === main && 'principal'].filter(Boolean).join(', ');
+      return { id: s.id, label: `Tela ${i + 1}` + (details ? ` (${details})` : '') };
+    });
+  } catch (e) { console.warn('screens', e.message); }
 }
 
 // Window thumbnails are the slow part (~3 s), so the picker gets the list first and the window

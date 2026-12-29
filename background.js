@@ -13,6 +13,7 @@ let win = null;
 let tray = null;
 let quitting = false;
 let hiddenForControl = false;
+let page = { sharing: false, source: null, sendSound: true, hearSound: true, linked: false }; // told by renderer/app.js
 const prompts = new Map(); // 'connect' | 'control' -> BrowserWindow
 
 const alive = () => win && !win.isDestroyed();
@@ -101,20 +102,51 @@ function openPrompt(kind, name) {
 function notify(title, content) { if (tray && !tray.isDestroyed()) tray.displayBalloon({ title, content }); }
 function quit() { quitting = true; app.quit(); }
 
-function init(mainWindow, { hidden, stopControl, isBusy }) {
+// ---------- Tray menu ----------
+// Runs trayAction() of renderer/app.js, as a user gesture because it may start the screen capture.
+async function act(what, value) {
+  if (!alive()) return;
+  const problem = await win.webContents.executeJavaScript(`trayAction(${JSON.stringify(what)}, ${JSON.stringify(value === undefined ? null : value)})`, true).catch((e) => e.message);
+  if (problem) notify('IndoTela', problem);
+}
+// Built on every right click, so it always shows the current state.
+function buildMenu({ screens, stopControl, updater }) {
+  const list = screens(), other = page.sharing && !list.some((s) => s.id === page.source);
+  const update = updater.pending();
+  return Menu.buildFromTemplate([
+    ...(update ? [{ label: `Instalar atualização v${update}`, click: () => updater.install() }, { type: 'separator' }] : []),
+    { label: 'Abrir IndoTela', click: showWindow },
+    { type: 'separator' },
+    {
+      label: page.sharing ? 'Trocar a tela compartilhada' : 'Compartilhar minha tela',
+      submenu: [
+        ...list.map((s) => ({ label: s.label.replace(/&/g, '&&'), type: 'checkbox', checked: page.sharing && page.source === s.id, click: () => act('share', s.id) })),
+        { type: 'separator' },
+        { label: 'Uma janela…', type: 'checkbox', checked: other, click: () => { showWindow(); act('picker'); } },
+      ],
+    },
+    { label: 'Parar de compartilhar', enabled: page.sharing, click: () => act('stop') },
+    { type: 'separator' },
+    { label: 'Enviar o som do meu PC', type: 'checkbox', checked: page.sendSound, click: () => act('sendSound', !page.sendSound) },
+    { label: 'Ouvir o som do amigo', type: 'checkbox', checked: page.hearSound, click: () => act('hearSound', !page.hearSound) },
+    { type: 'separator' },
+    { label: 'Parar controle remoto', click: () => stopControl() },
+    { label: 'Configurações', click: () => { showWindow(); win.webContents.send('open-settings'); } },
+    { type: 'separator' },
+    { label: 'Sair', click: quit },
+  ]);
+}
+let menu = null; // kept while open
+
+function init(mainWindow, { hidden, stopControl, isBusy, screens, updater }) {
   win = mainWindow;
   applyLoginItem();
 
   const icon = nativeImage.createFromPath(path.join(__dirname, 'icones', 'icone-oficial.png')).resize({ width: 32, height: 32 });
   tray = new Tray(icon);
   tray.setToolTip('IndoTela');
-  tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Abrir IndoTela', click: showWindow },
-    { label: 'Configurações', click: () => { showWindow(); win.webContents.send('open-settings'); } },
-    { label: 'Parar controle remoto', click: () => stopControl() },
-    { type: 'separator' },
-    { label: 'Sair', click: quit },
-  ]));
+  module.exports.menu = () => buildMenu({ screens, stopControl, updater });
+  tray.on('right-click', () => { menu = module.exports.menu(); tray.popUpContextMenu(menu); });
   tray.on('click', showWindow);
 
   if (!hidden) win.once('ready-to-show', () => win.show());
@@ -137,6 +169,11 @@ function init(mainWindow, { hidden, stopControl, isBusy }) {
 
   const fromApp = (e) => alive() && e.sender === win.webContents;
   const publicCfg = () => ({ ...cfg, canStartWithWindows: !!loginExe() });
+  ipcMain.on('tray-state', (e, s) => {
+    if (!fromApp(e)) return;
+    page = s;
+    tray.setToolTip('IndoTela' + (s.sharing ? ': compartilhando sua tela' : s.linked ? ': conectado' : ''));
+  });
   ipcMain.handle('config-get', publicCfg);
   ipcMain.handle('config-set', (e, key, value) => {
     if (fromApp(e) && ['startWithWindows', 'background', 'silentAllow'].includes(key)) {

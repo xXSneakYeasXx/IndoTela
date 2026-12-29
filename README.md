@@ -18,15 +18,23 @@ Com a tela do amigo aberta, clique em **Pedir controle**. Ele precisa clicar em 
 - Quem é controlado vê uma faixa vermelha e pode cortar pelo botão **Parar** ou com `Ctrl+Alt+F12`. O traço (–) encolhe a faixa para uma marquinha no topo da tela.
 
 Durante o controle aparece um mouse só: o de quem controla. O ponteiro do PC controlado fica transparente para não sair no vídeo, e o dono vê uma setinha no lugar (`control-cursor.js`). Se o app travar, um processo vigia devolve os ponteiros do Windows.
-- Não funciona em programas abertos como administrador nem na tela de permissão do Windows. Não use em jogos com anti-cheat.
+
+Para clicar em programas abertos como administrador, veja a opção mais abaixo. A tela de permissão do Windows não pode ser controlada. Não use em jogos com anti-cheat.
 
 ## Segundo plano e configurações
 
 Fechar ou minimizar deixa o app perto do relógio, pronto para receber pedidos. Para fechar de vez, clique com o botão direito no ícone e escolha **Sair**. No botão ⚙:
 
-- **Iniciar com o Windows**: abre escondido, perto do relógio.
+- **Iniciar com o Windows**: abre escondido, perto do relógio, e já procura atualização.
 - **Continuar em segundo plano**: ligado por padrão.
 - **Permitir silencioso**: os pedidos aparecem só numa janelinha com Permitir e Recusar, sem abrir o app. Durante o controle fica um aviso pequeno na tela.
+
+Com o botão direito no ícone perto do relógio, sem abrir o app, dá para:
+
+- compartilhar a tela escolhendo qual monitor, trocar de monitor ou parar;
+- ligar e desligar o som do seu PC que vai para o amigo, e o som do amigo que você ouve.
+
+O app procura atualização ao abrir e a cada 5 minutos. Em segundo plano ele se atualiza sozinho, mas espera se você estiver conectado ou compartilhando.
 
 ## Acesso sem permissão (opcional)
 

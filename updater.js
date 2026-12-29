@@ -1,6 +1,6 @@
 // Self-update for the portable .exe, using the repository's GitHub Releases.
 //
-// On start: read latest.json from the latest release; if its version is newer, download the .exe next to
+// On start and every 5 minutes: read latest.json from the latest release; if its version is newer, download the .exe next to
 // the current one and check its SHA-256. Then the downloaded .exe is started in "swap mode": it waits for
 // this app to close, copies itself over the old .exe and starts it. No scripts are involved (antivirus
 // programs tend to block hidden PowerShell), and Windows does not let a running .exe be renamed.
@@ -27,6 +27,9 @@ let ready = null;          // { version, file } once downloaded and verified
 let applying = false;
 let downloadingFile = null;
 let isHidden = () => false; // in the background, near the clock
+let notify = () => {};
+let retryAt = 0;           // after a failed download, don't fetch 110 MB again every 5 minutes
+const CHECK_EVERY = 5 * 60 * 1000, RETRY_DOWNLOAD = 60 * 60 * 1000;
 
 function send(status) {
   if (win && !win.isDestroyed()) win.webContents.send('update-status', status);
@@ -43,7 +46,7 @@ function newer(a, b) {
 const setupDir = () => (admin.isElevated() ? path.join(path.dirname(path.dirname(admin.HOME_EXE)), 'IndoTela-atualizacao') : path.join(app.getPath('userData'), 'atualizacao'));
 
 async function check(periodic) {
-  if (ready || downloadingFile) return;
+  if (ready || downloadingFile || Date.now() < retryAt) return;
   const exe = process.env.PORTABLE_EXECUTABLE_FILE; // set only when running from the portable .exe
   const setup = admin.installed();
   if (!app.isPackaged || (!exe && !setup)) return;
@@ -51,6 +54,7 @@ async function check(periodic) {
   // latest.json is a release asset (made by scripts/latest-json.js). Release download links have no
   // rate limit, unlike the GitHub API (60 requests/hour per IP without login).
   const res = await net.fetch(`https://github.com/${REPO}/releases/latest/download/latest.json`, {
+    cache: 'no-store',
     headers: { 'User-Agent': 'IndoTela-updater' },
   });
   if (!res.ok) throw new Error('GitHub respondeu ' + res.status);
@@ -66,11 +70,13 @@ async function check(periodic) {
   const target = setup ? path.join(setupDir(), SETUP_ASSET) : path.join(path.dirname(exe), `${UPDATE_PREFIX}${version}.exe`);
   send({ state: 'downloading', version, pct: 0 });
   downloadingFile = target;
+  retryAt = Date.now() + RETRY_DOWNLOAD;
   await download(`https://github.com/${REPO}/releases/download/v${version}/${setup ? SETUP_ASSET : ASSET}`, target, part.size,
     sha256, (pct) => send({ state: 'downloading', version, pct }));
 
   ready = { version, file: target, exe, setup, ask: setup && !admin.isElevated() };
   downloadingFile = null;
+  if (ready.ask && isHidden()) notify('Atualização pronta', `IndoTela v${version}: clique com o botão direito neste ícone e escolha Instalar atualização.`);
   // hours after the start, never restart in front of the user
   if (busy || ready.ask || (periodic && !isHidden())) send({ state: 'ready', version, ask: ready.ask });
   else {
@@ -169,7 +175,7 @@ function cleanupOldDownloads() {
 }
 
 function init(mainWindow, options) {
-  win = mainWindow; isHidden = options.isHidden;
+  win = mainWindow; isHidden = options.isHidden; notify = options.notify;
   ipcMain.handle('app-version', () => app.getVersion());
   ipcMain.on('set-busy', (_e, b) => { busy = !!b; });
   ipcMain.handle('apply-update', () => apply(true));
@@ -186,9 +192,9 @@ function init(mainWindow, options) {
     });
     run(false);
     // the app may stay open for days in the background
-    setInterval(() => run(true), 60 * 60 * 1000);
+    setInterval(() => run(true), CHECK_EVERY);
     setInterval(() => { if (ready && !ready.ask && !busy && isHidden()) apply(true); }, 60 * 1000);
   });
 }
 
-module.exports = { init, handleSwapMode, isBusy: () => busy };
+module.exports = { init, handleSwapMode, isBusy: () => busy, pending: () => (ready && !applying ? ready.version : null), install: () => apply(true) };
